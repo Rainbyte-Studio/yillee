@@ -1,0 +1,1944 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isWorkspaceDocOwner(workspaceId) {
+      return isVerified() &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) ||
+        isWorkspaceDocOwner(workspaceId)
+      );
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerified() && (
+        (
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role == 'owner'
+        ) ||
+        isWorkspaceDocOwner(workspaceId)
+      );
+    }
+
+    function isWorkspacePortalEnabled(workspaceId) {
+      return !exists(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings) ||
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings).data.portalEnabled == true;
+    }
+
+    function isClientPortalEnabled(workspaceId, clientId) {
+      return !exists(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_clients/$(clientId)) ||
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_clients/$(clientId)).data.portalEnabled == true;
+    }
+
+    function isPortalSectionDataEnabled(cfgData, sectionKey) {
+      return !('sections' in cfgData) ||
+        !(sectionKey in cfgData.sections) ||
+        cfgData.sections[sectionKey] == true;
+    }
+
+    function isPortalSectionEnabled(workspaceId, sectionKey) {
+      return !exists(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings) ||
+        isPortalSectionDataEnabled(
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings).data,
+          sectionKey
+        );
+    }
+
+    function isActiveAdminMembershipData(docData) {
+      return docData.status == 'active' && docData.role == 'client_admin';
+    }
+
+    function hasActiveWorkspaceClientMembership(workspaceId, clientId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)/client_memberships/$(workspaceId + '_' + clientId + '_' + request.auth.uid)).data.status == 'active';
+    }
+
+    function hasActiveWorkspaceClientAdminRole(workspaceId, clientId) {
+      return isActiveAdminMembershipData(
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/client_memberships/$(workspaceId + '_' + clientId + '_' + request.auth.uid)).data
+      );
+    }
+
+    function isActiveClientUser(workspaceId, clientId) {
+      return isVerified() &&
+        isWorkspacePortalEnabled(workspaceId) &&
+        isClientPortalEnabled(workspaceId, clientId) &&
+        hasActiveWorkspaceClientMembership(workspaceId, clientId);
+    }
+
+    function isActiveClientAdmin(workspaceId, clientId) {
+      return isVerified() &&
+        isWorkspacePortalEnabled(workspaceId) &&
+        isClientPortalEnabled(workspaceId, clientId) &&
+        hasActiveWorkspaceClientAdminRole(workspaceId, clientId);
+    }
+
+    function isValidClientMembershipId(workspaceId, clientId, userId, membershipId) {
+      return membershipId == workspaceId + '_' + clientId + '_' + userId;
+    }
+
+    function isValidUserNotificationPreferences(prefs) {
+      return prefs is map &&
+        prefs.size() <= 10 &&
+        prefs.keys().hasAll(['categories', 'updatedAt']) &&
+        prefs.keys().hasOnly(['categories', 'byWorkspace', 'updatedAt']) &&
+        prefs.categories is map &&
+        prefs.categories.keys().hasOnly(['requests', 'change_requests', 'quotes', 'projects', 'tasks', 'services', 'billing', 'workspace']) &&
+        (!('requests' in prefs.categories) || prefs.categories.requests is bool) &&
+        (!('change_requests' in prefs.categories) || prefs.categories.change_requests is bool) &&
+        (!('quotes' in prefs.categories) || prefs.categories.quotes is bool) &&
+        (!('projects' in prefs.categories) || prefs.categories.projects is bool) &&
+        (!('tasks' in prefs.categories) || prefs.categories.tasks is bool) &&
+        (!('services' in prefs.categories) || prefs.categories.services is bool) &&
+        (!('billing' in prefs.categories) || prefs.categories.billing is bool) &&
+        (!('workspace' in prefs.categories) || prefs.categories.workspace is bool) &&
+        (!('byWorkspace' in prefs) || (prefs.byWorkspace is map && prefs.byWorkspace.size() <= 100)) &&
+        prefs.updatedAt is string && prefs.updatedAt.size() <= 64;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'themePreference', 'reducedTransparency', 'activeWorkspaceId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'themePreference', 'reducedTransparency', 'activeWorkspaceId', 'dismissedSetupChecklists', 'notificationPreferences', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.email is string && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.themePreference is string && data.themePreference.size() <= 20 && data.themePreference in ['light', 'dark', 'system'] &&
+        data.reducedTransparency is bool &&
+        data.activeWorkspaceId is string && data.activeWorkspaceId.size() <= 128 &&
+        (!('dismissedSetupChecklists' in data) || (data.dismissedSetupChecklists is map && data.dismissedSetupChecklists.size() <= 100)) &&
+        (!('notificationPreferences' in data) || isValidUserNotificationPreferences(data.notificationPreferences)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'ownerId', 'hasDemoData', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'ownerId', 'hasDemoData', 'businessDetailsConfirmed', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        data.logoText is string && data.logoText.size() <= 12 &&
+        data.contactEmail is string && data.contactEmail.size() <= 254 &&
+        data.contactPhone is string && data.contactPhone.size() <= 50 &&
+        data.billingAddress is string && data.billingAddress.size() <= 500 &&
+        data.taxId is string && data.taxId.size() <= 80 &&
+        data.defaultCurrency is string && data.defaultCurrency.size() <= 10 && data.defaultCurrency in ['EUR', 'USD', 'GBP'] &&
+        data.timezone is string && data.timezone.size() <= 80 &&
+        data.dateFormat is string && data.dateFormat.size() <= 20 && data.dateFormat in ['DD/MM/YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY'] &&
+        isValidId(data.ownerId) &&
+        data.hasDemoData is bool &&
+        (!('businessDetailsConfirmed' in data) || data.businessDetailsConfirmed is bool) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidWorkspaceMember(data) {
+      return data.keys().hasAll(['userId', 'workspaceId', 'workspaceName', 'email', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'workspaceId', 'workspaceName', 'email', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120 &&
+        data.email is string && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role is string && data.role.size() <= 20 && data.role in ['owner', 'member'] &&
+        isValidId(data.addedBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidEntitlement(data) {
+      return data.keys().hasAll(['workspaceId', 'planCode', 'status', 'seatLimit', 'clientLimit', 'updatedAt']) &&
+        data.keys().hasOnly(['workspaceId', 'planCode', 'status', 'seatLimit', 'clientLimit', 'updatedAt']) &&
+        isValidId(data.workspaceId) &&
+        data.planCode is string && data.planCode.size() <= 40 && data.planCode in ['founding_studio', 'studio_pro', 'agency'] &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'trialing', 'past_due'] &&
+        data.seatLimit is int && data.seatLimit >= 1 && data.seatLimit <= 1000 &&
+        data.clientLimit is int && data.clientLimit >= 1 && data.clientLimit <= 100000 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'name', 'contactName', 'email', 'phone', 'billingAddress', 'taxId', 'notes', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'name', 'contactName', 'email', 'phone', 'billingAddress', 'taxId', 'notes', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.contactName is string && data.contactName.size() <= 120 &&
+        data.email is string && data.email.size() <= 254 &&
+        data.phone is string && data.phone.size() <= 50 &&
+        data.billingAddress is string && data.billingAddress.size() <= 500 &&
+        data.taxId is string && data.taxId.size() <= 80 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'archived'] &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'name', 'description', 'projectType', 'status', 'agreedFeeMinor', 'currency', 'startDate', 'targetDate', 'websiteId', 'initialChargeId', 'notes', 'checklist', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'name', 'description', 'projectType', 'status', 'agreedFeeMinor', 'currency', 'startDate', 'targetDate', 'websiteId', 'initialChargeId', 'notes', 'checklist', 'estimatedMinutes', 'budgetBaselineDate', 'budgetWarningThresholdPercent', 'budgetBaselineMinutes', 'budgetRevisionNumber', 'budgetRevisionNotes', 'budgetHistory', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.projectType is string && data.projectType.size() <= 30 && data.projectType in ['website', 'ecommerce', 'redesign', 'custom'] &&
+        data.status is string && data.status.size() <= 30 && data.status in ['planned', 'in_progress', 'awaiting_client', 'ready_for_review', 'completed', 'cancelled'] &&
+        data.agreedFeeMinor is int && data.agreedFeeMinor >= 0 && data.agreedFeeMinor <= 1000000000 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.startDate is string && data.startDate.size() <= 20 &&
+        data.targetDate is string && data.targetDate.size() <= 20 &&
+        data.websiteId is string && data.websiteId.size() <= 128 &&
+        data.initialChargeId is string && data.initialChargeId.size() <= 128 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.checklist is list && data.checklist.size() <= 30 &&
+        (!('estimatedMinutes' in data) || data.estimatedMinutes == null || (data.estimatedMinutes is int && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 10000000)) &&
+        (!('budgetBaselineDate' in data) || (data.budgetBaselineDate is string && data.budgetBaselineDate.size() <= 20)) &&
+        (!('budgetWarningThresholdPercent' in data) || (data.budgetWarningThresholdPercent is int && data.budgetWarningThresholdPercent >= 1 && data.budgetWarningThresholdPercent <= 100)) &&
+        (!('budgetBaselineMinutes' in data) || data.budgetBaselineMinutes == null || (data.budgetBaselineMinutes is int && data.budgetBaselineMinutes >= 1 && data.budgetBaselineMinutes <= 10000000)) &&
+        (!('budgetRevisionNumber' in data) || (data.budgetRevisionNumber is int && data.budgetRevisionNumber >= 0 && data.budgetRevisionNumber <= 10000)) &&
+        (!('budgetRevisionNotes' in data) || (data.budgetRevisionNotes is string && data.budgetRevisionNotes.size() <= 2000)) &&
+        (!('budgetHistory' in data) || (data.budgetHistory is list && data.budgetHistory.size() <= 200)) &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidWebsite(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'name', 'url', 'platform', 'hostingProvider', 'registrar', 'status', 'ownershipBilling', 'credentialRef', 'notes', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'assetType', 'name', 'url', 'platform', 'hostingProvider', 'registrar', 'status', 'ownershipBilling', 'credentialRef', 'notes', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        (!('assetType' in data) || (data.assetType is string && data.assetType.size() <= 40 && data.assetType in ['website', 'ecommerce_store', 'web_application', 'custom'])) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.url is string && data.url.size() <= 300 &&
+        data.platform is string && data.platform.size() <= 100 &&
+        data.hostingProvider is string && data.hostingProvider.size() <= 100 &&
+        data.registrar is string && data.registrar.size() <= 100 &&
+        data.status is string && data.status.size() <= 30 && data.status in ['launching', 'live', 'maintenance', 'retired'] &&
+        data.ownershipBilling is string && data.ownershipBilling.size() <= 30 && data.ownershipBilling in ['studio_managed', 'client_direct', 'shared'] &&
+        data.credentialRef is string && data.credentialRef.size() <= 250 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidServiceCatalogItem(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'name', 'description', 'category', 'billingType', 'defaultPriceMinor', 'currency', 'directCostMinor', 'defaultScope', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'name', 'description', 'category', 'billingType', 'defaultPriceMinor', 'currency', 'billingInterval', 'directCostMinor', 'defaultScope', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.category is string && data.category.size() <= 30 && data.category in ['hosting', 'support', 'domain', 'license', 'care', 'custom'] &&
+        data.billingType is string && data.billingType.size() <= 20 && data.billingType in ['one_time', 'recurring'] &&
+        data.defaultPriceMinor is int && data.defaultPriceMinor >= 0 && data.defaultPriceMinor <= 1000000000 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        (!('billingInterval' in data) || data.billingInterval == null || (data.billingInterval is string && data.billingInterval.size() <= 20 && data.billingInterval in ['monthly', 'annual', 'biennial'])) &&
+        (data.directCostMinor == null || (data.directCostMinor is int && data.directCostMinor >= 0 && data.directCostMinor <= 1000000000)) &&
+        data.defaultScope is string && data.defaultScope.size() <= 2000 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'archived'] &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'websiteId', 'name', 'category', 'sellingPriceMinor', 'directCostMinor', 'currency', 'billingInterval', 'startDate', 'coverageStartDate', 'coverageEndDate', 'nextRenewalDate', 'paymentDueDate', 'provider', 'providerRenewalDate', 'providerAutoRenew', 'status', 'notes', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'websiteId', 'projectId', 'name', 'description', 'category', 'billingType', 'sellingPriceMinor', 'directCostMinor', 'currency', 'billingInterval', 'startDate', 'performedDate', 'coverageStartDate', 'coverageEndDate', 'nextRenewalDate', 'paymentDueDate', 'provider', 'providerRenewalDate', 'providerAutoRenew', 'status', 'sourceCatalogItemId', 'sourceQuoteId', 'sourceQuoteLineItemId', 'linkedChargeId', 'includedMinutesPerPeriod', 'currentPeriodIncludedMinutesSnapshot', 'notes', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.websiteId is string && data.websiteId.size() <= 128 &&
+        (!('projectId' in data) || (data.projectId is string && data.projectId.size() <= 128)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        data.category is string && data.category.size() <= 30 && data.category in ['hosting', 'support', 'domain', 'license', 'care', 'custom'] &&
+        (!('billingType' in data) || (data.billingType is string && data.billingType.size() <= 20 && data.billingType in ['one_time', 'recurring'])) &&
+        data.sellingPriceMinor is int && data.sellingPriceMinor >= 0 && data.sellingPriceMinor <= 1000000000 &&
+        (data.directCostMinor == null || (data.directCostMinor is int && data.directCostMinor >= 0 && data.directCostMinor <= 1000000000)) &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.billingInterval is string && data.billingInterval.size() <= 20 && data.billingInterval in ['monthly', 'annual', 'biennial'] &&
+        data.startDate is string && data.startDate.size() <= 20 &&
+        (!('performedDate' in data) || (data.performedDate is string && data.performedDate.size() <= 20)) &&
+        data.coverageStartDate is string && data.coverageStartDate.size() <= 20 &&
+        data.coverageEndDate is string && data.coverageEndDate.size() <= 20 &&
+        data.nextRenewalDate is string && data.nextRenewalDate.size() <= 20 &&
+        data.paymentDueDate is string && data.paymentDueDate.size() <= 20 &&
+        data.provider is string && data.provider.size() <= 120 &&
+        data.providerRenewalDate is string && data.providerRenewalDate.size() <= 20 &&
+        data.providerAutoRenew is bool &&
+        data.status is string && data.status.size() <= 30 && data.status in ['proposed', 'pending_activation', 'in_progress', 'active', 'completed', 'paused', 'cancelled'] &&
+        (!('sourceCatalogItemId' in data) || (data.sourceCatalogItemId is string && data.sourceCatalogItemId.size() <= 128)) &&
+        (!('sourceQuoteId' in data) || (data.sourceQuoteId is string && data.sourceQuoteId.size() <= 128)) &&
+        (!('sourceQuoteLineItemId' in data) || (data.sourceQuoteLineItemId is string && data.sourceQuoteLineItemId.size() <= 128)) &&
+        (!('linkedChargeId' in data) || (data.linkedChargeId is string && data.linkedChargeId.size() <= 128)) &&
+        (!('includedMinutesPerPeriod' in data) || data.includedMinutesPerPeriod == null || (data.includedMinutesPerPeriod is int && data.includedMinutesPerPeriod >= 0 && data.includedMinutesPerPeriod <= 1000000)) &&
+        (!('currentPeriodIncludedMinutesSnapshot' in data) || data.currentPeriodIncludedMinutesSnapshot == null || (data.currentPeriodIncludedMinutesSnapshot is int && data.currentPeriodIncludedMinutesSnapshot >= 0 && data.currentPeriodIncludedMinutesSnapshot <= 1000000)) &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidRenewal(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'serviceId', 'clientId', 'periodKey', 'coverageStart', 'coverageEnd', 'sellingPriceMinor', 'directCostMinor', 'currency', 'chargeId', 'outcome', 'notes', 'isDemo', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'serviceId', 'clientId', 'periodKey', 'coverageStart', 'coverageEnd', 'sellingPriceMinor', 'directCostMinor', 'currency', 'chargeId', 'outcome', 'notes', 'includedMinutesSnapshot', 'isDemo', 'createdBy', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.serviceId) &&
+        isValidId(data.clientId) &&
+        data.periodKey is string && data.periodKey.size() >= 1 && data.periodKey.size() <= 64 &&
+        data.coverageStart is string && data.coverageStart.size() <= 20 &&
+        data.coverageEnd is string && data.coverageEnd.size() <= 20 &&
+        data.sellingPriceMinor is int && data.sellingPriceMinor >= 0 && data.sellingPriceMinor <= 1000000000 &&
+        (data.directCostMinor == null || (data.directCostMinor is int && data.directCostMinor >= 0 && data.directCostMinor <= 1000000000)) &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.chargeId is string && data.chargeId.size() <= 128 &&
+        data.outcome is string && data.outcome.size() <= 30 && data.outcome in ['renewed', 'cancelled', 'adjusted'] &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        (!('includedMinutesSnapshot' in data) || data.includedMinutesSnapshot == null || (data.includedMinutesSnapshot is int && data.includedMinutesSnapshot >= 0 && data.includedMinutesSnapshot <= 1000000)) &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidCharge(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'sourceType', 'sourceId', 'description', 'issueDate', 'dueDate', 'currency', 'amountMinor', 'paidMinor', 'remainingMinor', 'isVoid', 'voidReason', 'externalInvoiceRef', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'sourceType', 'sourceId', 'serviceId', 'projectId', 'quoteId', 'renewalId', 'periodKey', 'coveredServiceIds', 'description', 'issueDate', 'dueDate', 'currency', 'amountMinor', 'paidMinor', 'remainingMinor', 'isVoid', 'voidReason', 'externalInvoiceRef', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.sourceType is string && data.sourceType.size() <= 30 && data.sourceType in ['project', 'service_renewal', 'service_one_time', 'additional_work'] &&
+        data.sourceId is string && data.sourceId.size() <= 128 &&
+        (!('serviceId' in data) || (data.serviceId is string && data.serviceId.size() <= 128)) &&
+        (!('projectId' in data) || (data.projectId is string && data.projectId.size() <= 128)) &&
+        (!('quoteId' in data) || (data.quoteId is string && data.quoteId.size() <= 128)) &&
+        (!('renewalId' in data) || (data.renewalId is string && data.renewalId.size() <= 128)) &&
+        (!('periodKey' in data) || (data.periodKey is string && data.periodKey.size() <= 64)) &&
+        (!('coveredServiceIds' in data) || (data.coveredServiceIds is list && data.coveredServiceIds.size() <= 50)) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.issueDate is string && data.issueDate.size() <= 20 &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.amountMinor is int && data.amountMinor >= 0 && data.amountMinor <= 1000000000 &&
+        data.paidMinor is int && data.paidMinor >= 0 && data.paidMinor <= data.amountMinor &&
+        data.remainingMinor is int && data.remainingMinor >= 0 && data.remainingMinor == data.amountMinor - data.paidMinor &&
+        data.isVoid is bool &&
+        data.voidReason is string && data.voidReason.size() <= 500 &&
+        data.externalInvoiceRef is string && data.externalInvoiceRef.size() <= 120 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'chargeId', 'amountMinor', 'currency', 'paymentDate', 'method', 'reference', 'notes', 'isCorrection', 'isDemo', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'chargeId', 'amountMinor', 'currency', 'paymentDate', 'method', 'reference', 'notes', 'isCorrection', 'isDemo', 'createdBy', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        isValidId(data.chargeId) &&
+        data.amountMinor is int && data.amountMinor != 0 && data.amountMinor >= -1000000000 && data.amountMinor <= 1000000000 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.paymentDate is string && data.paymentDate.size() <= 20 &&
+        data.method is string && data.method.size() <= 30 && data.method in ['bank_transfer', 'card', 'cash', 'other'] &&
+        data.reference is string && data.reference.size() <= 160 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.isCorrection is bool &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'projectId', 'websiteId', 'serviceId', 'title', 'description', 'dueDate', 'priority', 'assigneeName', 'status', 'billingClassification', 'timeSpentMinutes', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'projectId', 'websiteId', 'serviceId', 'title', 'description', 'dueDate', 'priority', 'assigneeName', 'assigneeUid', 'status', 'billingClassification', 'timeSpentMinutes', 'legacyUnattributedMinutes', 'sourceChangeRequestId', 'sourceQuoteId', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.clientId is string && data.clientId.size() <= 128 &&
+        data.projectId is string && data.projectId.size() <= 128 &&
+        data.websiteId is string && data.websiteId.size() <= 128 &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.dueDate is string && data.dueDate.size() <= 20 &&
+        data.priority is string && data.priority.size() <= 20 && data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        data.assigneeName is string && data.assigneeName.size() <= 120 &&
+        (!('assigneeUid' in data) || (data.assigneeUid is string && data.assigneeUid.size() <= 128)) &&
+        data.status is string && data.status.size() <= 20 && data.status in ['todo', 'in_progress', 'waiting', 'done'] &&
+        data.billingClassification is string && data.billingClassification.size() <= 30 && data.billingClassification in ['standard', 'included_in_package', 'billable_extra'] &&
+        data.timeSpentMinutes is int && data.timeSpentMinutes >= 0 && data.timeSpentMinutes <= 1000000 &&
+        (!('legacyUnattributedMinutes' in data) || data.legacyUnattributedMinutes == null || (data.legacyUnattributedMinutes is int && data.legacyUnattributedMinutes >= 0 && data.legacyUnattributedMinutes <= 1000000)) &&
+        (!('sourceChangeRequestId' in data) || (data.sourceChangeRequestId is string && data.sourceChangeRequestId.size() <= 128)) &&
+        (!('sourceQuoteId' in data) || (data.sourceQuoteId is string && data.sourceQuoteId.size() <= 128)) &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'quoteNumber', 'rootQuoteId', 'clientId', 'title', 'currency', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'quoteNumber', 'rootQuoteId', 'revisionNumber', 'isCurrentRevision',
+          'previousRevisionQuoteId', 'supersededByQuoteId', 'clientId', 'linkedProjectId', 'linkedChangeRequestId',
+          'title', 'currency', 'issueDate', 'validUntilDate', 'status', 'lineItems', 'oneTimeTotalMinor',
+          'recurringMonthlyMinor', 'recurringAnnualMinor', 'recurringBiennialMinor', 'annualizedRecurringEstimateMinor',
+          'scopeAndDeliverables', 'exclusions', 'paymentTerms', 'recurringStartConditions', 'taxHandlingStatement',
+          'clientFacingNotes', 'internalNotes', 'issuerSnapshot', 'clientSnapshot', 'sentAt', 'sentBy',
+          'decisionAt', 'decisionDate', 'decisionBy', 'decisionByName', 'decisionReference',
+          'declineReasonCategory', 'declineReasonNotes', 'responsibleMemberUid', 'responsibleMemberName',
+          'nextFollowUpDate', 'nextActionNote', 'lastContactDate', 'lastContactAt', 'lastContactChannel',
+          'lastContactSummary', 'linkedFollowUpTaskId', 'conversion', 'isDemo', 'createdBy', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 40 &&
+        isValidId(data.rootQuoteId) &&
+        data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 1000 &&
+        data.isCurrentRevision is bool &&
+        isValidId(data.clientId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.status in ['draft', 'sent', 'accepted', 'declined', 'expired'] &&
+        data.lineItems is list && data.lineItems.size() <= 50 &&
+        data.oneTimeTotalMinor is int && data.oneTimeTotalMinor >= 0 &&
+        (!('declineReasonCategory' in data) || data.declineReasonCategory in ['', 'budget', 'timing', 'chose_another_provider', 'scope_mismatch', 'project_postponed', 'no_reason_provided', 'other']) &&
+        (!('lastContactChannel' in data) || data.lastContactChannel in ['', 'email', 'phone', 'meeting', 'other']) &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy);
+    }
+
+    function isValidQuoteCommunicationLog(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'quoteId', 'rootQuoteId', 'quoteNumber', 'revisionNumber',
+          'clientId', 'contactedAt', 'contactDate', 'channel', 'summary', 'outcome',
+          'nextFollowUpDecision', 'nextFollowUpDateAfter', 'nextActionNoteAfter',
+          'actorUid', 'actorName', 'isManualLog', 'isDemo', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'quoteId', 'rootQuoteId', 'quoteNumber', 'revisionNumber',
+          'clientId', 'contactedAt', 'contactDate', 'channel', 'summary', 'outcome',
+          'nextFollowUpDecision', 'nextFollowUpDateAfter', 'nextActionNoteAfter',
+          'actorUid', 'actorName', 'isManualLog', 'isDemo', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.quoteId) &&
+        isValidId(data.rootQuoteId) &&
+        data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 40 &&
+        data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 1000 &&
+        isValidId(data.clientId) &&
+        data.contactedAt is string && data.contactedAt.size() >= 8 && data.contactedAt.size() <= 64 &&
+        data.contactDate is string && data.contactDate.size() >= 8 && data.contactDate.size() <= 20 &&
+        data.channel is string && data.channel in ['email', 'phone', 'meeting', 'other'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.outcome is string && data.outcome.size() >= 1 && data.outcome.size() <= 500 &&
+        data.nextFollowUpDecision is string && data.nextFollowUpDecision in ['keep', 'reschedule', 'clear'] &&
+        data.nextFollowUpDateAfter is string && data.nextFollowUpDateAfter.size() <= 20 &&
+        data.nextActionNoteAfter is string && data.nextActionNoteAfter.size() <= 500 &&
+        isValidId(data.actorUid) && data.actorUid == request.auth.uid &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.isManualLog == true &&
+        data.isDemo is bool &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidPackageTemplate(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'name', 'description', 'currency', 'defaultLineItems', 'defaultScopeAndDeliverables', 'defaultExclusions', 'defaultPaymentTerms', 'defaultRecurringStartConditions', 'defaultTaxHandlingStatement', 'defaultValidityDays', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'name', 'description', 'currency', 'defaultLineItems', 'defaultScopeAndDeliverables', 'defaultExclusions', 'defaultPaymentTerms', 'defaultRecurringStartConditions', 'defaultTaxHandlingStatement', 'defaultValidityDays', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.defaultLineItems is list && data.defaultLineItems.size() <= 50 &&
+        data.defaultScopeAndDeliverables is string && data.defaultScopeAndDeliverables.size() <= 4000 &&
+        data.defaultExclusions is string && data.defaultExclusions.size() <= 3000 &&
+        data.defaultPaymentTerms is string && data.defaultPaymentTerms.size() <= 2000 &&
+        data.defaultRecurringStartConditions is string && data.defaultRecurringStartConditions.size() <= 2000 &&
+        data.defaultTaxHandlingStatement is string && data.defaultTaxHandlingStatement.size() <= 300 &&
+        data.defaultValidityDays is int && data.defaultValidityDays >= 1 && data.defaultValidityDays <= 365 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'archived'] &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'status', 'source', 'contactName', 'contactEmail', 'projectBrief', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'inquiryId', 'idempotencyKey', 'status', 'source', 'leadChannel',
+          'contactName', 'contactEmail', 'contactPhone', 'companyName', 'projectTitle',
+          'projectBrief', 'selectedServices', 'budgetRange', 'targetTimeline',
+          'portfolioReference', 'internalNotes', 'convertedClientId', 'convertedClientName',
+          'convertedAt', 'convertedByUid', 'convertedByName', 'closedReason',
+          'createdByUid', 'createdByName', 'updatedByUid', 'updatedByName',
+          'isDemo', 'rawPayloadMetadata', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        (!('inquiryId' in data) || (data.inquiryId is string && data.inquiryId.size() <= 128)) &&
+        (!('idempotencyKey' in data) || (data.idempotencyKey is string && data.idempotencyKey.size() <= 128)) &&
+        data.status is string && data.status.size() <= 20 && data.status in ['new', 'contacted', 'qualified', 'converted', 'closed'] &&
+        data.source is string && data.source.size() <= 64 &&
+        (!('leadChannel' in data) || (data.leadChannel is string && data.leadChannel.size() <= 32 && data.leadChannel in ['website', 'email', 'phone', 'referral', 'social_media', 'other'])) &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 160 &&
+        data.contactEmail is string && data.contactEmail.size() <= 254 &&
+        (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 50)) &&
+        (data.contactEmail.size() > 0 || ('contactPhone' in data && data.contactPhone.size() > 0)) &&
+        data.projectBrief is string && data.projectBrief.size() <= 5000 &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('projectTitle' in data) || (data.projectTitle is string && data.projectTitle.size() <= 200)) &&
+        (!('budgetRange' in data) || (data.budgetRange is string && data.budgetRange.size() <= 80)) &&
+        (!('targetTimeline' in data) || (data.targetTimeline is string && data.targetTimeline.size() <= 80)) &&
+        (!('portfolioReference' in data) || (data.portfolioReference is string && data.portfolioReference.size() <= 500)) &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 5000)) &&
+        (!('convertedClientId' in data) || (data.convertedClientId is string && data.convertedClientId.size() <= 128)) &&
+        (!('convertedClientName' in data) || (data.convertedClientName is string && data.convertedClientName.size() <= 160)) &&
+        (!('convertedAt' in data) || (data.convertedAt is string && data.convertedAt.size() <= 64)) &&
+        (!('convertedByUid' in data) || (data.convertedByUid is string && data.convertedByUid.size() <= 128)) &&
+        (!('convertedByName' in data) || (data.convertedByName is string && data.convertedByName.size() <= 160)) &&
+        (!('closedReason' in data) || (data.closedReason is string && data.closedReason.size() <= 500)) &&
+        (!('createdByUid' in data) || (data.createdByUid is string && data.createdByUid.size() <= 128)) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 160)) &&
+        (!('updatedByUid' in data) || (data.updatedByUid is string && data.updatedByUid.size() <= 128)) &&
+        (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 160)) &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        (!('selectedServices' in data) || (data.selectedServices is list && data.selectedServices.size() <= 50 && (data.selectedServices.size() == 0 || (data.selectedServices[0] is string && data.selectedServices[0].size() <= 100)))) &&
+        (!('rawPayloadMetadata' in data) || (data.rawPayloadMetadata is map && data.rawPayloadMetadata.size() <= 10)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'name', 'category', 'contactEmail', 'website', 'billingDetails', 'notes', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'name', 'category', 'contactEmail', 'website', 'billingDetails', 'notes', 'status', 'isDemo', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category.size() <= 30 && data.category in ['hosting', 'registrar', 'software', 'contractor', 'other'] &&
+        data.contactEmail is string && data.contactEmail.size() <= 160 &&
+        data.website is string && data.website.size() <= 300 &&
+        data.billingDetails is string && data.billingDetails.size() <= 1000 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'archived'] &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'supplierId', 'description', 'category', 'currency',
+          'amountMinor', 'paidMinor', 'remainingMinor', 'issueDate', 'dueDate',
+          'coverageStartDate', 'coverageEndDate', 'supplierInvoiceRef', 'notes',
+          'scheduleId', 'schedulePeriodKey', 'linkedAssetIds', 'linkedServiceIds',
+          'status', 'voidReason', 'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'supplierId', 'description', 'category', 'currency',
+          'amountMinor', 'paidMinor', 'remainingMinor', 'issueDate', 'dueDate',
+          'coverageStartDate', 'coverageEndDate', 'supplierInvoiceRef', 'notes',
+          'scheduleId', 'schedulePeriodKey', 'linkedAssetIds', 'linkedServiceIds',
+          'status', 'voidReason', 'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.supplierId) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.category is string && data.category.size() <= 30 && data.category in ['hosting', 'registrar', 'software', 'contractor', 'other'] &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.amountMinor is int && data.amountMinor >= 0 && data.amountMinor <= 1000000000 &&
+        data.paidMinor is int && data.paidMinor >= 0 && data.paidMinor <= data.amountMinor &&
+        data.remainingMinor is int && data.remainingMinor == (data.amountMinor - data.paidMinor) &&
+        data.issueDate is string && data.issueDate.size() >= 8 && data.issueDate.size() <= 20 &&
+        data.dueDate is string && data.dueDate.size() >= 8 && data.dueDate.size() <= 20 &&
+        data.coverageStartDate is string && data.coverageStartDate.size() <= 20 &&
+        data.coverageEndDate is string && data.coverageEndDate.size() <= 20 &&
+        data.supplierInvoiceRef is string && data.supplierInvoiceRef.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.scheduleId is string && data.scheduleId.size() <= 128 &&
+        data.schedulePeriodKey is string && data.schedulePeriodKey.size() <= 128 &&
+        data.linkedAssetIds is list && data.linkedAssetIds.size() <= 50 &&
+        data.linkedServiceIds is list && data.linkedServiceIds.size() <= 50 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'voided', 'archived'] &&
+        data.voidReason is string && data.voidReason.size() <= 400 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidExpensePayment(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'expenseId', 'supplierId', 'amountMinor', 'currency',
+          'paymentDate', 'method', 'reference', 'notes', 'isCorrection', 'isDemo',
+          'createdBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'expenseId', 'supplierId', 'amountMinor', 'currency',
+          'paymentDate', 'method', 'reference', 'notes', 'isCorrection', 'isDemo',
+          'createdBy', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.expenseId) &&
+        isValidId(data.supplierId) &&
+        data.amountMinor is int && data.amountMinor >= -1000000000 && data.amountMinor <= 1000000000 && data.amountMinor != 0 &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 20 &&
+        data.method is string && data.method.size() <= 30 && data.method in ['bank_transfer', 'card', 'cash', 'other'] &&
+        data.reference is string && data.reference.size() <= 160 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.isCorrection is bool &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidRecurringExpenseSchedule(data) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'supplierId', 'description', 'category', 'currency',
+          'expectedAmountMinor', 'billingInterval', 'nextRenewalDate', 'providerAutoRenew',
+          'reminderLeadDays', 'status', 'linkedAssetIds', 'linkedServiceIds', 'notes',
+          'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'supplierId', 'description', 'category', 'currency',
+          'expectedAmountMinor', 'billingInterval', 'nextRenewalDate', 'providerAutoRenew',
+          'reminderLeadDays', 'status', 'linkedAssetIds', 'linkedServiceIds', 'notes',
+          'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.supplierId) &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 240 &&
+        data.category is string && data.category.size() <= 30 && data.category in ['hosting', 'registrar', 'software', 'contractor', 'other'] &&
+        data.currency is string && data.currency.size() <= 10 && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.expectedAmountMinor is int && data.expectedAmountMinor >= 0 && data.expectedAmountMinor <= 1000000000 &&
+        data.billingInterval is string && data.billingInterval.size() <= 20 && data.billingInterval in ['monthly', 'annual', 'biennial'] &&
+        data.nextRenewalDate is string && data.nextRenewalDate.size() >= 8 && data.nextRenewalDate.size() <= 20 &&
+        data.providerAutoRenew is bool &&
+        data.reminderLeadDays is int && data.reminderLeadDays >= 0 && data.reminderLeadDays <= 365 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['active', 'paused', 'ended'] &&
+        data.linkedAssetIds is list && data.linkedAssetIds.size() <= 50 &&
+        data.linkedServiceIds is list && data.linkedServiceIds.size() <= 50 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        isValidId(data.updatedBy) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'actorUid', 'actorName', 'eventType', 'entityType', 'entityId', 'clientId', 'summary', 'isDemo', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'actorUid', 'actorName', 'eventType', 'entityType', 'entityId', 'clientId', 'summary', 'isDemo', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.actorUid) && data.actorUid == request.auth.uid &&
+        data.actorName is string && data.actorName.size() <= 120 &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 80 &&
+        data.entityType is string && data.entityType.size() <= 30 && data.entityType in ['workspace', 'member', 'member_invitation', 'client', 'quote', 'quote_communication', 'package_template', 'project', 'website', 'service', 'service_catalog', 'renewal', 'charge', 'payment', 'supplier', 'expense', 'expense_payment', 'expense_schedule', 'task', 'client_invitation', 'client_membership', 'portal_settings', 'support_request', 'time_entry', 'member_cost_rate'] &&
+        data.entityId is string && data.entityId.size() <= 128 &&
+        data.clientId is string && data.clientId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.isDemo is bool &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidTimeEntry(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'userId', 'userDisplayName', 'workDate', 'durationMinutes', 'description', 'projectId', 'taskId', 'requestId', 'changeRequestId', 'serviceId', 'servicePeriodKey', 'classification', 'revisionNumber', 'revisionHistory', 'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'userId', 'userDisplayName', 'workDate', 'durationMinutes', 'description', 'projectId', 'taskId', 'requestId', 'changeRequestId', 'serviceId', 'servicePeriodKey', 'classification', 'timerSessionId', 'startedAt', 'stoppedAt', 'isVoid', 'voidReason', 'revisionNumber', 'revisionHistory', 'isDemo', 'createdBy', 'createdByName', 'updatedBy', 'updatedByName', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.clientId is string && data.clientId.size() <= 128 &&
+        isValidId(data.userId) &&
+        data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 120 &&
+        data.workDate is string && data.workDate.size() >= 8 && data.workDate.size() <= 20 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 10080 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+        data.projectId is string && data.projectId.size() <= 128 &&
+        data.taskId is string && data.taskId.size() <= 128 &&
+        data.requestId is string && data.requestId.size() <= 128 &&
+        data.changeRequestId is string && data.changeRequestId.size() <= 128 &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.servicePeriodKey is string && data.servicePeriodKey.size() <= 64 &&
+        (data.projectId.size() > 0 || data.taskId.size() > 0 || data.requestId.size() > 0 || data.changeRequestId.size() > 0 || data.serviceId.size() > 0) &&
+        data.classification is string && data.classification in ['included', 'additional_billable', 'internal'] &&
+        (!('timerSessionId' in data) || (data.timerSessionId is string && data.timerSessionId.size() <= 128)) &&
+        (!('startedAt' in data) || (data.startedAt is string && data.startedAt.size() <= 64)) &&
+        (!('stoppedAt' in data) || (data.stoppedAt is string && data.stoppedAt.size() <= 64)) &&
+        (!('isVoid' in data) || data.isVoid is bool) &&
+        (!('voidReason' in data) || (data.voidReason is string && data.voidReason.size() <= 500)) &&
+        data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 1000 &&
+        data.revisionHistory is list && data.revisionHistory.size() <= 100 &&
+        data.isDemo is bool &&
+        isValidId(data.createdBy) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+        isValidId(data.updatedBy) &&
+        (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 120)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidActiveTimer(data) {
+      return data.keys().hasAll(['id', 'timerSessionId', 'workspaceId', 'userId', 'userDisplayName', 'startedAt', 'description', 'clientId', 'projectId', 'taskId', 'requestId', 'changeRequestId', 'serviceId', 'servicePeriodKey', 'classification', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'timerSessionId', 'workspaceId', 'userId', 'userDisplayName', 'startedAt', 'description', 'clientId', 'projectId', 'taskId', 'requestId', 'changeRequestId', 'serviceId', 'servicePeriodKey', 'classification', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.timerSessionId is string && data.timerSessionId.size() >= 1 && data.timerSessionId.size() <= 128 &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.userId) &&
+        data.id == data.userId &&
+        data.userDisplayName is string && data.userDisplayName.size() <= 120 &&
+        data.startedAt is string && data.startedAt.size() >= 10 && data.startedAt.size() <= 64 &&
+        data.description is string && data.description.size() <= 2000 &&
+        data.clientId is string && data.clientId.size() <= 128 &&
+        data.projectId is string && data.projectId.size() <= 128 &&
+        data.taskId is string && data.taskId.size() <= 128 &&
+        data.requestId is string && data.requestId.size() <= 128 &&
+        data.changeRequestId is string && data.changeRequestId.size() <= 128 &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.servicePeriodKey is string && data.servicePeriodKey.size() <= 64 &&
+        (data.projectId.size() > 0 || data.taskId.size() > 0 || data.requestId.size() > 0 || data.changeRequestId.size() > 0 || data.serviceId.size() > 0) &&
+        data.classification is string && data.classification in ['included', 'additional_billable', 'internal'] &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidMemberCostRate(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'userId', 'userDisplayName', 'hourlyCostMinor', 'currency', 'effectiveFrom', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'userId', 'userDisplayName', 'userEmail', 'hourlyCostMinor', 'currency', 'effectiveFrom', 'effectiveTo', 'notes', 'isDemo', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.userId) &&
+        data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 120 &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 254)) &&
+        data.hourlyCostMinor is int && data.hourlyCostMinor >= 0 && data.hourlyCostMinor <= 100000000 &&
+        data.currency is string && data.currency in ['EUR', 'USD', 'GBP'] &&
+        data.effectiveFrom is string && data.effectiveFrom.size() <= 20 &&
+        (!('effectiveTo' in data) || (data.effectiveTo is string && data.effectiveTo.size() <= 20)) &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        (!('isDemo' in data) || data.isDemo is bool) &&
+        isValidId(data.createdBy) &&
+        (!('updatedBy' in data) || isValidId(data.updatedBy)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidTimeEntryCostSnapshot(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'timeEntryId', 'userId', 'workDate', 'durationMinutes', 'currency', 'hourlyCostMinorSnapshot', 'laborCostMinor', 'costStatus', 'memberCostRateId', 'snapshottedAt', 'snapshottedBy']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'timeEntryId', 'entryId', 'userId', 'workDate', 'durationMinutes', 'currency', 'hourlyCostMinorSnapshot', 'laborCostMinor', 'costStatus', 'memberCostRateId', 'snapshottedAt', 'snapshottedBy']) &&
+        isValidId(data.id) &&
+        isValidId(data.timeEntryId) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.userId) &&
+        data.workDate is string && data.workDate.size() >= 8 && data.workDate.size() <= 20 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 10080 &&
+        data.currency is string && data.currency in ['EUR', 'USD', 'GBP'] &&
+        (data.hourlyCostMinorSnapshot == null || (data.hourlyCostMinorSnapshot is int && data.hourlyCostMinorSnapshot >= 0 && data.hourlyCostMinorSnapshot <= 100000000)) &&
+        (data.laborCostMinor == null || (data.laborCostMinor is int && data.laborCostMinor >= 0 && data.laborCostMinor <= 1000000000)) &&
+        data.costStatus is string && data.costStatus in ['known', 'missing_rate'] &&
+        data.memberCostRateId is string && data.memberCostRateId.size() <= 128 &&
+        data.snapshottedAt is string && data.snapshottedAt.size() <= 64 &&
+        isValidId(data.snapshottedBy);
+    }
+
+    function isValidClientMembership(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'clientName', 'workspaceName', 'userId', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'clientName', 'workspaceName', 'userId', 'email', 'displayName', 'role', 'status', 'invitationId', 'invitedBy', 'invitedByUid', 'invitedByName', 'revokedAt', 'revokedBy', 'lastLoginAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.clientName is string && data.clientName.size() <= 160 &&
+        data.workspaceName is string && data.workspaceName.size() <= 120 &&
+        isValidId(data.userId) &&
+        data.email is string && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role is string && data.role in ['client_admin', 'client_member'] &&
+        data.status is string && data.status in ['active', 'revoked'] &&
+        (!('invitationId' in data) || (data.invitationId is string && data.invitationId.size() <= 128)) &&
+        (!('invitedBy' in data) || (data.invitedBy is string && data.invitedBy.size() <= 128)) &&
+        (!('invitedByUid' in data) || (data.invitedByUid is string && data.invitedByUid.size() <= 128)) &&
+        (!('invitedByName' in data) || (data.invitedByName is string && data.invitedByName.size() <= 120)) &&
+        (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 64)) &&
+        (!('revokedBy' in data) || (data.revokedBy is string && data.revokedBy.size() <= 128)) &&
+        (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidClientInvitation(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'clientName', 'workspaceName', 'email', 'role', 'tokenHash', 'status', 'expiresAt', 'invitedByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'clientId', 'clientName', 'workspaceName', 'email', 'role', 'tokenHash', 'redeemedTokenHash', 'status', 'expiresAt', 'invitedBy', 'invitedByUid', 'invitedByName', 'acceptedAt', 'acceptedByUid', 'revokedAt', 'revokedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.clientName is string && data.clientName.size() <= 160 &&
+        data.workspaceName is string && data.workspaceName.size() <= 120 &&
+        data.email is string && data.email.size() <= 254 &&
+        data.role is string && data.role in ['client_admin', 'client_member'] &&
+        data.tokenHash is string && data.tokenHash.size() == 64 &&
+        (!('redeemedTokenHash' in data) || (data.redeemedTokenHash is string && data.redeemedTokenHash.size() <= 64)) &&
+        data.status is string && data.status in ['pending', 'accepted', 'revoked', 'expired'] &&
+        data.expiresAt is string && data.expiresAt.size() <= 64 &&
+        (!('invitedBy' in data) || (data.invitedBy is string && data.invitedBy.size() <= 128)) &&
+        (!('invitedByUid' in data) || (data.invitedByUid is string && data.invitedByUid.size() <= 128)) &&
+        data.invitedByName is string && data.invitedByName.size() <= 120 &&
+        (!('acceptedAt' in data) || (data.acceptedAt is string && data.acceptedAt.size() <= 64)) &&
+        (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128)) &&
+        (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 64)) &&
+        (!('revokedBy' in data) || (data.revokedBy is string && data.revokedBy.size() <= 128)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidWorkspaceMemberInvitation(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'workspaceName', 'email', 'role', 'tokenHash', 'status', 'expiresAt', 'invitedByUid', 'invitedByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'workspaceId', 'workspaceName', 'email', 'fullName', 'role', 'tokenHash', 'redeemedTokenHash', 'status', 'expiresAt', 'invitedByUid', 'invitedByName', 'acceptedByUid', 'acceptedAt', 'revokedAt', 'revokedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        data.workspaceName is string && data.workspaceName.size() >= 1 && data.workspaceName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 120)) &&
+        data.role is string && data.role in ['owner', 'member'] &&
+        data.tokenHash is string && data.tokenHash.size() == 64 &&
+        (!('redeemedTokenHash' in data) || (data.redeemedTokenHash is string && data.redeemedTokenHash.size() <= 64)) &&
+        data.status is string && data.status in ['pending', 'accepted', 'revoked', 'expired'] &&
+        data.expiresAt is string && data.expiresAt.size() <= 64 &&
+        isValidId(data.invitedByUid) &&
+        data.invitedByName is string && data.invitedByName.size() <= 120 &&
+        (!('acceptedByUid' in data) || (data.acceptedByUid is string && data.acceptedByUid.size() <= 128)) &&
+        (!('acceptedAt' in data) || (data.acceptedAt is string && data.acceptedAt.size() <= 64)) &&
+        (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 64)) &&
+        (!('revokedByUid' in data) || (data.revokedByUid is string && data.revokedByUid.size() <= 128)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isPublishedClientPortalProjectData(prjData, clientId) {
+      return prjData.clientId == clientId && prjData.isPublished == true;
+    }
+
+    function isValidStudioChangeRequestProject(workspaceId, data) {
+      return !('requestType' in data) || data.requestType != 'change_request' || (
+        'projectId' in data &&
+        isValidId(data.projectId) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)/projects/$(data.projectId)).data.clientId == data.clientId
+      );
+    }
+
+    function isValidClientChangeRequestProject(workspaceId, data) {
+      return !('requestType' in data) || data.requestType != 'change_request' || (
+        'projectId' in data &&
+        isValidId(data.projectId) &&
+        isPublishedClientPortalProjectData(
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_projects/$(data.projectId)).data,
+          data.clientId
+        )
+      );
+    }
+
+    function isValidSupportRequest(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'clientId', 'clientName', 'requestNumber', 'category', 'subject', 'description', 'clientUrgency', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'clientId', 'clientName', 'requestNumber', 'requestType', 'category', 'subject', 'description',
+          'projectId', 'projectName', 'assetId', 'assetName', 'serviceId', 'serviceName', 'clientUrgency', 'status',
+          'requestSource', 'reclassifiedAt', 'reclassifiedByUid', 'reclassifiedByName',
+          'changeWorkflowState', 'scopeAssessment', 'assessmentSummary', 'proposedScopeAndDeliverables', 'proposedExclusions',
+          'scheduleImpactType', 'baselineProjectTargetDate', 'proposedProjectTargetDate', 'scheduleImpactNotes',
+          'proposedAdditionalMinutes', 'baselineProjectBudgetMinutes', 'baselineProjectBudgetRevisionNumber',
+          'linkedQuoteId', 'linkedQuoteNumber', 'linkedQuoteRevisionNumber',
+          'currentProposal', 'approvedProposalSnapshot', 'proposalHistory', 'decisionHistory', 'execution',
+          'requesterUid', 'requesterName', 'requesterEmail', 'requesterRole', 'createdBy', 'createdByName', 'createdByRole',
+          'lastReplyAt', 'lastReplyByRole', 'replyCount', 'reopenedAt', 'reopenedByUid', 'reopenedByName', 'reopenReason',
+          'isDemo', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 4000 &&
+        data.status in ['new', 'in_progress', 'awaiting_client', 'waiting_on_client', 'resolved', 'closed'] &&
+        (!('requestType' in data) || data.requestType in ['support', 'change_request']) &&
+        (!('changeWorkflowState' in data) || data.changeWorkflowState in ['submitted', 'under_review', 'awaiting_client_decision', 'approved', 'in_progress', 'completed', 'declined', 'cancelled']) &&
+        (!('scopeAssessment' in data) || data.scopeAssessment in ['not_assessed', 'included_in_agreement', 'additional_billable_work']) &&
+        (!('scheduleImpactType' in data) || data.scheduleImpactType in ['no_change', 'revised_target_date', 'to_be_confirmed']) &&
+        (!('proposedAdditionalMinutes' in data) || data.proposedAdditionalMinutes == null || (data.proposedAdditionalMinutes is int && data.proposedAdditionalMinutes >= 0 && data.proposedAdditionalMinutes <= 1000000)) &&
+        isValidId(data.createdBy);
+    }
+
+    function isValidSupportRequestReply(data) {
+      return data.keys().hasAll(['id', 'requestId', 'workspaceId', 'authorUid', 'authorName', 'authorType', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'requestId', 'workspaceId', 'clientId', 'authorUid', 'authorName', 'authorRole', 'authorType', 'body', 'message', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.requestId) &&
+        isValidId(data.workspaceId) &&
+        (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        (!('authorRole' in data) || (data.authorRole is string && data.authorRole in ['studio', 'client'])) &&
+        data.authorType is string && data.authorType in ['studio', 'client'] &&
+        (!('body' in data) || (data.body is string && data.body.size() >= 1 && data.body.size() <= 4000)) &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 4000 &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidSupportRequestInternal(data) {
+      return data.keys().hasAll(['requestId', 'workspaceId', 'clientId', 'priority', 'assigneeName', 'timeSpentMinutes', 'billingAssessment', 'linkedTaskId', 'linkedQuoteId', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'requestId', 'workspaceId', 'clientId', 'priority', 'assigneeUid', 'assigneeName', 'timeSpentMinutes', 'legacyUnattributedMinutes', 'billingAssessment', 'linkedTaskId', 'linkedQuoteId', 'internalSummary', 'estimatedHours', 'estimatedDirectCostMinor', 'internalAssessmentNotes', 'draftScopeNotes', 'draftScheduleNotes', 'updatedBy', 'updatedAt']) &&
+        (!('id' in data) || isValidId(data.id)) &&
+        isValidId(data.requestId) &&
+        isValidId(data.workspaceId) &&
+        isValidId(data.clientId) &&
+        data.priority is string && data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        (!('assigneeUid' in data) || data.assigneeUid == null || (data.assigneeUid is string && data.assigneeUid.size() <= 128)) &&
+        data.assigneeName is string && data.assigneeName.size() <= 120 &&
+        data.timeSpentMinutes is int && data.timeSpentMinutes >= 0 && data.timeSpentMinutes <= 1000000 &&
+        (!('legacyUnattributedMinutes' in data) || data.legacyUnattributedMinutes == null || (data.legacyUnattributedMinutes is int && data.legacyUnattributedMinutes >= 0 && data.legacyUnattributedMinutes <= 1000000)) &&
+        data.billingAssessment is string && data.billingAssessment in ['included', 'additional_billable', 'awaiting_assessment'] &&
+        data.linkedTaskId is string && data.linkedTaskId.size() <= 128 &&
+        data.linkedQuoteId is string && data.linkedQuoteId.size() <= 128 &&
+        (!('internalSummary' in data) || (data.internalSummary is string && data.internalSummary.size() <= 4000)) &&
+        (!('estimatedHours' in data) || data.estimatedHours == null || (data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 100000)) &&
+        (!('estimatedDirectCostMinor' in data) || data.estimatedDirectCostMinor == null || (data.estimatedDirectCostMinor is int && data.estimatedDirectCostMinor >= 0 && data.estimatedDirectCostMinor <= 1000000000)) &&
+        (!('internalAssessmentNotes' in data) || (data.internalAssessmentNotes is string && data.internalAssessmentNotes.size() <= 4000)) &&
+        (!('draftScopeNotes' in data) || (data.draftScopeNotes is string && data.draftScopeNotes.size() <= 4000)) &&
+        (!('draftScheduleNotes' in data) || (data.draftScheduleNotes is string && data.draftScheduleNotes.size() <= 4000)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
+    function isValidSupportRequestInternalNote(data) {
+      return data.keys().hasAll(['id', 'requestId', 'workspaceId', 'authorUid', 'authorName', 'note', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'requestId', 'workspaceId', 'clientId', 'authorUid', 'authorName', 'body', 'note', 'minutesLogged', 'createdAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.requestId) &&
+        isValidId(data.workspaceId) &&
+        (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+        isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() <= 120 &&
+        (!('body' in data) || (data.body is string && data.body.size() >= 1 && data.body.size() <= 3000)) &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 3000 &&
+        (!('minutesLogged' in data) || (data.minutesLogged is int && data.minutesLogged >= 0 && data.minutesLogged <= 1000000)) &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidPortalNotification(data) {
+      return data.keys().hasAll(['id', 'workspaceId', 'eventType', 'title', 'recipientScope', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'workspaceId', 'clientId', 'targetClientRole', 'dedupeKey', 'sourceEventId',
+          'category', 'priority', 'actionRequired', 'actionType', 'actionLabel', 'actionStatus', 'actionResolvedAt',
+          'groupKey', 'isEssentialAlert', 'eventType', 'title', 'summary', 'message', 'recipientScope',
+          'targetUserUid', 'recipientUserId', 'targetRole', 'actionUrl', 'relatedEntityId',
+          'entityType', 'entityId', 'actorUid', 'actorName', 'readByUids', 'read', 'readAt',
+          'isDemo', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.workspaceId) &&
+        (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128)) &&
+        (!('targetClientRole' in data) || (data.targetClientRole is string && data.targetClientRole.size() <= 40)) &&
+        (!('dedupeKey' in data) || (data.dedupeKey is string && data.dedupeKey.size() <= 200)) &&
+        (!('sourceEventId' in data) || (data.sourceEventId is string && data.sourceEventId.size() <= 200)) &&
+        (!('category' in data) || (data.category is string && data.category in ['requests', 'change_requests', 'quotes', 'projects', 'tasks', 'services', 'billing', 'workspace'])) &&
+        (!('priority' in data) || (data.priority is string && data.priority in ['important', 'normal', 'informational'])) &&
+        (!('actionRequired' in data) || (data.actionRequired is bool)) &&
+        (!('actionType' in data) || (data.actionType is string && data.actionType.size() <= 80)) &&
+        (!('actionLabel' in data) || (data.actionLabel is string && data.actionLabel.size() <= 60)) &&
+        (!('actionStatus' in data) || (data.actionStatus is string && data.actionStatus in ['open', 'in_progress', 'resolved', 'no_longer_applicable'])) &&
+        (!('actionResolvedAt' in data) || (data.actionResolvedAt is string && data.actionResolvedAt.size() <= 64)) &&
+        (!('groupKey' in data) || (data.groupKey is string && data.groupKey.size() <= 200)) &&
+        (!('isEssentialAlert' in data) || (data.isEssentialAlert is bool)) &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 1000)) &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 1000)) &&
+        data.recipientScope is string && data.recipientScope in ['studio', 'client', 'user'] &&
+        (!('targetUserUid' in data) || (data.targetUserUid is string && data.targetUserUid.size() <= 128)) &&
+        (!('recipientUserId' in data) || (data.recipientUserId is string && data.recipientUserId.size() <= 128)) &&
+        (
+          data.recipientScope != 'user' ||
+          ('targetUserUid' in data && data.targetUserUid is string && data.targetUserUid.size() >= 1) ||
+          ('recipientUserId' in data && data.recipientUserId is string && data.recipientUserId is string && data.recipientUserId.size() >= 1)
+        ) &&
+        (!('targetRole' in data) || (data.targetRole is string && data.targetRole.size() <= 40)) &&
+        (!('actionUrl' in data) || (data.actionUrl is string && data.actionUrl.size() <= 300)) &&
+        (!('relatedEntityId' in data) || (data.relatedEntityId is string && data.relatedEntityId.size() <= 128)) &&
+        (!('entityType' in data) || (data.entityType is string && data.entityType.size() <= 40)) &&
+        (!('entityId' in data) || (data.entityId is string && data.entityId.size() <= 128)) &&
+        (!('actorUid' in data) || (data.actorUid is string && data.actorUid.size() <= 128)) &&
+        (!('actorName' in data) || (data.actorName is string && data.actorName.size() <= 120)) &&
+        (!('readByUids' in data) || (data.readByUids is list && data.readByUids.size() <= 200)) &&
+        (!('read' in data) || (data.read is bool)) &&
+        (!('readAt' in data) || (data.readAt is string && data.readAt.size() <= 64)) &&
+        (!('isDemo' in data) || (data.isDemo is bool)) &&
+        (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128)) &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function canReadPortalNotification(workspaceId, data) {
+      return isVerified() && (
+        (
+          data.recipientScope == 'user' &&
+          (
+            ('targetUserUid' in data && data.targetUserUid == request.auth.uid) ||
+            ('recipientUserId' in data && data.recipientUserId == request.auth.uid)
+          ) &&
+          (
+            isWorkspaceMember(workspaceId) ||
+            ('clientId' in data && data.clientId is string && data.clientId != '' && isActiveClientUser(workspaceId, data.clientId))
+          )
+        ) ||
+        (
+          data.recipientScope == 'studio' &&
+          isWorkspaceMember(workspaceId) &&
+          (!('targetUserUid' in data) || data.targetUserUid == '' || data.targetUserUid == request.auth.uid) &&
+          (!('recipientUserId' in data) || data.recipientUserId == '' || data.recipientUserId == request.auth.uid)
+        ) ||
+        (
+          data.recipientScope == 'client' &&
+          'clientId' in data && data.clientId is string && data.clientId != '' &&
+          isActiveClientUser(workspaceId, data.clientId) &&
+          (!('targetClientRole' in data) || data.targetClientRole != 'client_admin' || isActiveClientAdmin(workspaceId, data.clientId)) &&
+          (!('targetUserUid' in data) || data.targetUserUid == '' || data.targetUserUid == request.auth.uid) &&
+          (!('recipientUserId' in data) || data.recipientUserId == '' || data.recipientUserId == request.auth.uid)
+        )
+      );
+    }
+
+    // 1. User Profile (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        (incoming().email == existing().email || (isVerified() && 'email' in request.auth.token && incoming().email == request.auth.token.email)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'themePreference', 'reducedTransparency', 'activeWorkspaceId', 'dismissedSetupChecklists', 'notificationPreferences', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 1b. Early-Access Studio Invitations (Strictly Server-Enforced — Never Readable or Writable from Client SDKs)
+    match /studio_invitations/{invitationId} {
+      allow read, write: if false;
+    }
+
+    // 2. User Memberships Index (allows user to list their own memberships securely)
+    match /user_memberships/{membershipId} {
+      allow get: if isVerified() && isValidId(membershipId) && (existing().userId == request.auth.uid || isWorkspaceOwner(existing().workspaceId));
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(membershipId) && isValidWorkspaceMember(incoming()) &&
+        isWorkspaceOwner(incoming().workspaceId);
+      allow update: if isVerified() && isValidId(membershipId) && isValidWorkspaceMember(incoming()) &&
+        isWorkspaceOwner(existing().workspaceId) &&
+        incoming().userId == existing().userId &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['workspaceName', 'displayName', 'role', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(membershipId) && isWorkspaceOwner(existing().workspaceId) && existing().userId != request.auth.uid;
+    }
+
+    // 2b. User Client Memberships Index (allows client user to securely list client organizations they belong to)
+    // Creation of client memberships by prospective clients is strictly enforced on the trusted backend;
+    // studio members may create/sync records directly when managing workspace memberships.
+    match /user_client_memberships/{membershipId} {
+      allow get: if isVerified() && isValidId(membershipId) && (existing().userId == request.auth.uid || isWorkspaceMember(existing().workspaceId));
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(membershipId) && isValidClientMembership(incoming()) &&
+        isValidClientMembershipId(incoming().workspaceId, incoming().clientId, incoming().userId, membershipId) &&
+        isWorkspaceMember(incoming().workspaceId) &&
+        getAfter(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)/client_memberships/$(membershipId)).data == incoming();
+      allow update: if isVerified() && isValidId(membershipId) && isValidClientMembership(incoming()) &&
+        isValidClientMembershipId(existing().workspaceId, existing().clientId, existing().userId, membershipId) &&
+        incoming().userId == existing().userId &&
+        incoming().workspaceId == existing().workspaceId &&
+        incoming().clientId == existing().clientId &&
+        (
+          (
+            incoming().userId == request.auth.uid &&
+            existing().status == 'active' &&
+            incoming().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastLoginAt', 'displayName', 'updatedAt']) &&
+            getAfter(/databases/$(database)/documents/workspaces/$(existing().workspaceId)/client_memberships/$(membershipId)).data == incoming()
+          ) ||
+          (
+            isWorkspaceMember(existing().workspaceId) &&
+            getAfter(/databases/$(database)/documents/workspaces/$(existing().workspaceId)/client_memberships/$(membershipId)).data.status == incoming().status &&
+            getAfter(/databases/$(database)/documents/workspaces/$(existing().workspaceId)/client_memberships/$(membershipId)).data.role == incoming().role
+          )
+        );
+      allow delete: if isVerified() && isValidId(membershipId) && isWorkspaceMember(existing().workspaceId);
+    }
+
+    // 3. Workspaces (Provisioning of new studio workspaces is server-enforced via early-access studio invitations)
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+      allow list: if false;
+      allow create: if false;
+      allow update: if isValidId(workspaceId) && isValidWorkspace(incoming()) && isWorkspaceOwner(workspaceId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'hasDemoData', 'businessDetailsConfirmed', 'updatedAt']);
+      allow delete: if false;
+
+      // 3a. Workspace Members
+      match /members/{memberUid} {
+        allow get: if isValidId(workspaceId) && isValidId(memberUid) && (request.auth.uid == memberUid || isWorkspaceMember(workspaceId));
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isVerified() && isValidId(workspaceId) && isValidId(memberUid) && isValidWorkspaceMember(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().userId == memberUid &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(memberUid) && isValidWorkspaceMember(incoming()) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().userId == existing().userId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['workspaceName', 'displayName', 'role', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(memberUid) && isWorkspaceOwner(workspaceId) && memberUid != request.auth.uid;
+      }
+
+      // 3b. Workspace Entitlements (Yille SaaS Plan Isolation)
+      match /entitlements/{entitlementId} {
+        allow get: if isValidId(workspaceId) && isValidId(entitlementId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(entitlementId) && isValidEntitlement(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          isWorkspaceOwner(workspaceId);
+        allow update, delete: if false;
+      }
+
+      // 3c. Clients
+      match /clients/{clientId} {
+        allow get: if isValidId(workspaceId) && isValidId(clientId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(clientId) && isValidClient(incoming()) &&
+          incoming().id == clientId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(clientId) && isValidClient(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactName', 'email', 'phone', 'billingAddress', 'taxId', 'notes', 'status', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(clientId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3d. Projects
+      match /projects/{projectId} {
+        allow get: if isValidId(workspaceId) && isValidId(projectId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(projectId) && isValidProject(incoming()) &&
+          incoming().id == projectId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(projectId) && isValidProject(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'name', 'description', 'projectType', 'status', 'agreedFeeMinor', 'currency', 'startDate', 'targetDate', 'websiteId', 'initialChargeId', 'notes', 'checklist', 'estimatedMinutes', 'budgetBaselineDate', 'budgetWarningThresholdPercent', 'budgetBaselineMinutes', 'budgetRevisionNumber', 'budgetRevisionNotes', 'budgetHistory', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(projectId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3e. Websites (Digital Assets)
+      match /websites/{websiteId} {
+        allow get: if isValidId(workspaceId) && isValidId(websiteId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(websiteId) && isValidWebsite(incoming()) &&
+          incoming().id == websiteId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(websiteId) && isValidWebsite(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'assetType', 'name', 'url', 'platform', 'hostingProvider', 'registrar', 'status', 'ownershipBilling', 'credentialRef', 'notes', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(websiteId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3f-0. Service Catalog (Reusable Studio Offerings — Never Accessible to Client Users)
+      match /service_catalog/{catalogItemId} {
+        allow get: if isValidId(workspaceId) && isValidId(catalogItemId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(catalogItemId) && isValidServiceCatalogItem(incoming()) &&
+          incoming().id == catalogItemId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(catalogItemId) && isValidServiceCatalogItem(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'billingType', 'defaultPriceMinor', 'currency', 'billingInterval', 'directCostMinor', 'defaultScope', 'status', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(catalogItemId) && isWorkspaceOwner(workspaceId) && (existing().isDemo == true || existing().status == 'archived');
+      }
+
+      // 3f. Services
+      match /services/{serviceId} {
+        allow get: if isValidId(workspaceId) && isValidId(serviceId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(serviceId) && isValidService(incoming()) &&
+          incoming().id == serviceId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(serviceId) && isValidService(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'websiteId', 'projectId', 'name', 'description', 'category', 'billingType', 'sellingPriceMinor', 'directCostMinor', 'currency', 'billingInterval', 'startDate', 'performedDate', 'coverageStartDate', 'coverageEndDate', 'nextRenewalDate', 'paymentDueDate', 'provider', 'providerRenewalDate', 'providerAutoRenew', 'status', 'sourceCatalogItemId', 'sourceQuoteId', 'sourceQuoteLineItemId', 'linkedChargeId', 'includedMinutesPerPeriod', 'currentPeriodIncludedMinutesSnapshot', 'notes', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(serviceId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3g. Renewals (Immutable Historical Snapshots)
+      match /renewals/{renewalId} {
+        allow get: if isValidId(workspaceId) && isValidId(renewalId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(renewalId) && isValidRenewal(incoming()) &&
+          incoming().id == renewalId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(renewalId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3h. Charges
+      match /charges/{chargeId} {
+        allow get: if isValidId(workspaceId) && isValidId(chargeId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(chargeId) && isValidCharge(incoming()) &&
+          incoming().id == chargeId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(chargeId) && isValidCharge(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().clientId == existing().clientId &&
+          incoming().sourceType == existing().sourceType &&
+          incoming().sourceId == existing().sourceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'dueDate', 'paidMinor', 'remainingMinor', 'isVoid', 'voidReason', 'externalInvoiceRef', 'serviceId', 'projectId', 'quoteId', 'renewalId', 'periodKey', 'coveredServiceIds', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(chargeId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3i. Payments
+      match /payments/{paymentId} {
+        allow get: if isValidId(workspaceId) && isValidId(paymentId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(paymentId) && isValidPayment(incoming()) &&
+          incoming().id == paymentId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(paymentId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3j. Tasks
+      match /tasks/{taskId} {
+        allow get: if isValidId(workspaceId) && isValidId(taskId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(taskId) && isValidTask(incoming()) &&
+          incoming().id == taskId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(taskId) && isValidTask(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['clientId', 'projectId', 'websiteId', 'serviceId', 'title', 'description', 'dueDate', 'priority', 'assigneeName', 'status', 'billingClassification', 'timeSpentMinutes', 'legacyUnattributedMinutes', 'sourceChangeRequestId', 'sourceQuoteId', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(taskId) && (
+          (isWorkspaceMember(workspaceId) && existing().status == 'todo') ||
+          (isWorkspaceOwner(workspaceId) && existing().isDemo == true)
+        );
+      }
+
+      // 3j-1. Time Entries (Studio-Only Shared Time Model — Never Accessible to Client Users)
+      match /time_entries/{entryId} {
+        allow get: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(entryId) && isValidTimeEntry(incoming()) &&
+          incoming().id == entryId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().updatedBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId) &&
+          (incoming().userId == request.auth.uid || isWorkspaceOwner(workspaceId));
+        allow update: if isValidId(workspaceId) && isValidId(entryId) && isValidTimeEntry(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedBy == request.auth.uid &&
+          (existing().userId == request.auth.uid || existing().createdBy == request.auth.uid || isWorkspaceOwner(workspaceId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'userDisplayName', 'workDate', 'durationMinutes', 'description', 'clientId', 'projectId', 'taskId', 'requestId', 'changeRequestId', 'serviceId', 'servicePeriodKey', 'classification', 'isVoid', 'voidReason', 'revisionNumber', 'revisionHistory', 'updatedBy', 'updatedByName', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3j-2. Active Timers (At Most One Running Timer per User per Workspace — Keyed by userId)
+      match /active_timers/{timerUserId} {
+        allow get: if isValidId(workspaceId) && isValidId(timerUserId) && isWorkspaceMember(workspaceId) && (request.auth.uid == timerUserId || isWorkspaceOwner(workspaceId));
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(timerUserId) && isValidActiveTimer(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          incoming().userId == timerUserId &&
+          request.auth.uid == timerUserId &&
+          isWorkspaceMember(workspaceId);
+        allow delete: if isValidId(workspaceId) && isValidId(timerUserId) && isWorkspaceMember(workspaceId) && (request.auth.uid == timerUserId || isWorkspaceOwner(workspaceId));
+      }
+
+      // 3j-3. Member Labor Cost Rates (Strictly Owner-Only — Operational Members & Clients Never Read or Write)
+      match /member_cost_rates/{rateId} {
+        allow get: if isValidId(workspaceId) && isValidId(rateId) && isWorkspaceOwner(workspaceId);
+        allow list: if isWorkspaceOwner(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(rateId) && isValidMemberCostRate(incoming()) &&
+          incoming().id == rateId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceOwner(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(rateId) && isValidMemberCostRate(incoming()) &&
+          isWorkspaceOwner(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'userDisplayName', 'userEmail', 'hourlyCostMinor', 'currency', 'effectiveFrom', 'effectiveTo', 'notes', 'updatedBy', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(rateId) && isWorkspaceOwner(workspaceId);
+      }
+
+      // 3j-4. Time Entry Labor Cost Snapshots (Strictly Owner-Only — Operational Members & Clients Never Read or Write)
+      match /time_entry_costs/{entryId} {
+        allow get: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceOwner(workspaceId);
+        allow list: if isWorkspaceOwner(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(entryId) && isValidTimeEntryCostSnapshot(incoming()) &&
+          incoming().id == entryId &&
+          incoming().timeEntryId == entryId &&
+          incoming().workspaceId == workspaceId &&
+          isWorkspaceOwner(workspaceId);
+        allow delete: if isValidId(workspaceId) && isValidId(entryId) && isWorkspaceOwner(workspaceId);
+      }
+
+      // 3k. Quotes (Workspace-Scoped Commercial Offers & Revision Chains)
+      match /quotes/{quoteId} {
+        allow get: if isValidId(workspaceId) && isValidId(quoteId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(quoteId) && isValidQuote(incoming()) &&
+          incoming().id == quoteId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().updatedBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(quoteId) &&
+          (
+            (
+              isWorkspaceMember(workspaceId) &&
+              isValidQuote(incoming()) &&
+              incoming().id == existing().id &&
+              incoming().workspaceId == existing().workspaceId &&
+              incoming().quoteNumber == existing().quoteNumber &&
+              incoming().rootQuoteId == existing().rootQuoteId &&
+              incoming().revisionNumber == existing().revisionNumber &&
+              incoming().previousRevisionQuoteId == existing().previousRevisionQuoteId &&
+              incoming().createdBy == existing().createdBy &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().updatedBy == request.auth.uid &&
+              (
+                !('responsibleMemberUid' in incoming()) ||
+                incoming().responsibleMemberUid == '' ||
+                exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(incoming().responsibleMemberUid)) ||
+                isWorkspaceDocOwner(workspaceId)
+              ) &&
+              (
+                existing().status == 'draft' ||
+                (
+                  existing().status != 'accepted' &&
+                  incoming().status in ['draft', 'sent', 'accepted', 'declined', 'expired'] &&
+                  incoming().isCurrentRevision is bool &&
+                  incoming().internalNotes is string && incoming().internalNotes.size() <= 2000 &&
+                  incoming().updatedAt is string && incoming().updatedAt.size() <= 64 &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'status',
+                    'isCurrentRevision',
+                    'supersededByQuoteId',
+                    'linkedProjectId',
+                    'linkedChangeRequestId',
+                    'decisionAt',
+                    'decisionDate',
+                    'decisionBy',
+                    'decisionByName',
+                    'decisionReference',
+                    'declineReasonCategory',
+                    'declineReasonNotes',
+                    'responsibleMemberUid',
+                    'responsibleMemberName',
+                    'nextFollowUpDate',
+                    'nextActionNote',
+                    'lastContactDate',
+                    'lastContactAt',
+                    'lastContactChannel',
+                    'lastContactSummary',
+                    'linkedFollowUpTaskId',
+                    'internalNotes',
+                    'updatedBy',
+                    'updatedAt'
+                  ])
+                ) ||
+                (
+                  existing().status == 'accepted' &&
+                  incoming().internalNotes is string && incoming().internalNotes.size() <= 2000 &&
+                  incoming().updatedAt is string && incoming().updatedAt.size() <= 64 &&
+                  incoming().diff(existing()).affectedKeys().hasOnly([
+                    'conversion',
+                    'linkedProjectId',
+                    'linkedChangeRequestId',
+                    'responsibleMemberUid',
+                    'responsibleMemberName',
+                    'nextFollowUpDate',
+                    'nextActionNote',
+                    'lastContactDate',
+                    'lastContactAt',
+                    'lastContactChannel',
+                    'lastContactSummary',
+                    'linkedFollowUpTaskId',
+                    'internalNotes',
+                    'updatedBy',
+                    'updatedAt'
+                  ])
+                )
+              ) &&
+              (
+                incoming().status == 'draft' ||
+                !existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_quotes/$(quoteId)) ||
+                (
+                  getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_quotes/$(quoteId)).data.status == incoming().status &&
+                  getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_quotes/$(quoteId)).data.isCurrentRevision == incoming().isCurrentRevision
+                )
+              )
+            ) ||
+            (
+              isActiveClientAdmin(workspaceId, existing().clientId) &&
+              isPortalSectionEnabled(workspaceId, 'quotes') &&
+              existing().status == 'sent' &&
+              existing().isCurrentRevision == true &&
+              existing().get('linkedChangeRequestId', '') == '' &&
+              incoming().id == existing().id &&
+              incoming().workspaceId == existing().workspaceId &&
+              incoming().clientId == existing().clientId &&
+              incoming().status in ['accepted', 'declined'] &&
+              incoming().decisionBy == request.auth.uid &&
+              incoming().updatedBy == request.auth.uid &&
+              incoming().decisionAt is string && incoming().decisionAt.size() <= 64 &&
+              incoming().decisionDate is string && incoming().decisionDate.size() <= 20 &&
+              incoming().decisionByName is string && incoming().decisionByName.size() <= 120 &&
+              incoming().decisionReference is string && incoming().decisionReference.size() <= 500 &&
+              incoming().updatedAt is string && incoming().updatedAt.size() <= 64 &&
+              getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_quotes/$(quoteId)).data.status == incoming().status &&
+              getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_quotes/$(quoteId)).data.decisionBy == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'decisionAt',
+                'decisionDate',
+                'decisionBy',
+                'decisionByName',
+                'decisionReference',
+                'updatedBy',
+                'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(quoteId) && (
+          (isWorkspaceMember(workspaceId) && existing().status == 'draft') ||
+          (isWorkspaceOwner(workspaceId) && existing().isDemo == true)
+        );
+      }
+
+      // 3k-1. Quote Communication History (Strictly Studio-Only Manual Interactions — Zero Client Visibility)
+      match /quote_communications/{commId} {
+        allow get: if isValidId(workspaceId) && isValidId(commId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(commId) && isValidQuoteCommunicationLog(incoming()) &&
+          incoming().id == commId &&
+          incoming().workspaceId == workspaceId &&
+          isWorkspaceMember(workspaceId) &&
+          (
+            exists(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(incoming().quoteId)) ||
+            existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(incoming().quoteId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(commId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3l. Reusable Package Templates
+      match /package_templates/{templateId} {
+        allow get: if isValidId(workspaceId) && isValidId(templateId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(templateId) && isValidPackageTemplate(incoming()) &&
+          incoming().id == templateId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(templateId) && isValidPackageTemplate(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'description',
+            'currency',
+            'defaultLineItems',
+            'defaultScopeAndDeliverables',
+            'defaultExclusions',
+            'defaultPaymentTerms',
+            'defaultRecurringStartConditions',
+            'defaultTaxHandlingStatement',
+            'defaultValidityDays',
+            'status',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(templateId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3m. Suppliers
+      match /suppliers/{supplierId} {
+        allow get: if isValidId(workspaceId) && isValidId(supplierId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(supplierId) && isValidSupplier(incoming()) &&
+          incoming().id == supplierId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId);
+        allow update: if isValidId(workspaceId) && isValidId(supplierId) && isValidSupplier(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'contactEmail', 'website', 'billingDetails', 'notes', 'status', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(supplierId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3n. Studio Expenses
+      match /expenses/{expenseId} {
+        allow get: if isValidId(workspaceId) && isValidId(expenseId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(expenseId) && isValidExpense(incoming()) &&
+          incoming().id == expenseId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().updatedBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId) &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/suppliers/$(incoming().supplierId));
+        allow update: if isValidId(workspaceId) && isValidId(expenseId) && isValidExpense(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedBy == request.auth.uid &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/suppliers/$(incoming().supplierId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'supplierId', 'description', 'category', 'currency', 'amountMinor', 'paidMinor', 'remainingMinor',
+            'issueDate', 'dueDate', 'coverageStartDate', 'coverageEndDate', 'supplierInvoiceRef', 'notes',
+            'linkedAssetIds', 'linkedServiceIds', 'status', 'voidReason', 'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(expenseId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3o. Supplier Expense Payments (Immutable Ledger Entries)
+      match /expense_payments/{paymentId} {
+        allow get: if isValidId(workspaceId) && isValidId(paymentId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(paymentId) && isValidExpensePayment(incoming()) &&
+          incoming().id == paymentId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId) &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/expenses/$(incoming().expenseId)) &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/suppliers/$(incoming().supplierId));
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(paymentId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3p. Recurring Expense Schedules
+      match /recurring_expense_schedules/{scheduleId} {
+        allow get: if isValidId(workspaceId) && isValidId(scheduleId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(scheduleId) && isValidRecurringExpenseSchedule(incoming()) &&
+          incoming().id == scheduleId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().updatedBy == request.auth.uid &&
+          isWorkspaceMember(workspaceId) &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/suppliers/$(incoming().supplierId));
+        allow update: if isValidId(workspaceId) && isValidId(scheduleId) && isValidRecurringExpenseSchedule(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedBy == request.auth.uid &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/suppliers/$(incoming().supplierId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'supplierId', 'description', 'category', 'currency', 'expectedAmountMinor', 'billingInterval',
+            'nextRenewalDate', 'providerAutoRenew', 'reminderLeadDays', 'status', 'linkedAssetIds',
+            'linkedServiceIds', 'notes', 'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(scheduleId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3q. Activities (Protected System Audit Log)
+      match /activities/{activityId} {
+        allow get: if isValidId(workspaceId) && isValidId(activityId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(activityId) && isValidActivity(incoming()) &&
+          incoming().id == activityId &&
+          incoming().workspaceId == workspaceId &&
+          isWorkspaceMember(workspaceId);
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(activityId) && isWorkspaceOwner(workspaceId) && existing().isDemo == true;
+      }
+
+      // 3r. Workspace Client Portal Configuration
+      match /portal_config/{configId} {
+        allow get: if isValidId(workspaceId) && isValidId(configId) && (isWorkspaceMember(workspaceId) || isVerified());
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(configId) && isWorkspaceOwner(workspaceId);
+        allow delete: if false;
+      }
+
+      // 3s. Portal Client Profiles (Client-Safe Overview & Enablement)
+      match /portal_clients/{clientId} {
+        allow get: if isValidId(workspaceId) && isValidId(clientId) && (isWorkspaceMember(workspaceId) || isActiveClientUser(workspaceId, clientId));
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(clientId) && isWorkspaceMember(workspaceId);
+        allow delete: if isWorkspaceOwner(workspaceId);
+      }
+
+      // 3t. Client Invitations (Single-Use Token Hashes — Never Exposed to Prospective Client Users)
+      match /client_invitations/{invitationId} {
+        allow get: if isValidId(workspaceId) && isValidId(invitationId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create: if isValidId(workspaceId) && isValidId(invitationId) && isValidClientInvitation(incoming()) &&
+          incoming().id == invitationId &&
+          incoming().workspaceId == workspaceId &&
+          incoming().status == 'pending' &&
+          (
+            isWorkspaceMember(workspaceId) ||
+            (
+              isActiveClientAdmin(workspaceId, incoming().clientId) &&
+              incoming().role == 'client_member' &&
+              incoming().invitedByUid == request.auth.uid &&
+              exists(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings) &&
+              get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_config/settings).data.allowClientAdminInviteMembers == true
+            )
+          );
+        allow update: if isValidId(workspaceId) && isValidId(invitationId) && isValidClientInvitation(incoming()) &&
+          isWorkspaceMember(workspaceId);
+        allow delete: if isValidId(workspaceId) && isValidId(invitationId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3t-1. Studio Team Member Invitations (Strictly Server-Managed Single-Use Invitations — Readable Only by Studio Workspace Members)
+      match /member_invitations/{invitationId} {
+        allow get: if isValidId(workspaceId) && isValidId(invitationId) && isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceMember(workspaceId);
+        allow create, update, delete: if false;
+      }
+
+      // 3u. Client Memberships (Authoritative Workspace Client Registry — Redemption Performed Strictly on Trusted Backend)
+      match /client_memberships/{membershipId} {
+        allow get: if isValidId(workspaceId) && isValidId(membershipId) && (
+          isWorkspaceMember(workspaceId) ||
+          (isVerified() && existing().userId == request.auth.uid)
+        );
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && resource.data.userId == request.auth.uid);
+        allow create: if isValidId(workspaceId) && isValidId(membershipId) && isValidClientMembership(incoming()) &&
+          incoming().workspaceId == workspaceId &&
+          isValidClientMembershipId(workspaceId, incoming().clientId, incoming().userId, membershipId) &&
+          isWorkspaceMember(workspaceId) &&
+          getAfter(/databases/$(database)/documents/user_client_memberships/$(membershipId)).data == incoming();
+        allow update: if isValidId(workspaceId) && isValidId(membershipId) && isValidClientMembership(incoming()) &&
+          isValidClientMembershipId(workspaceId, existing().clientId, existing().userId, membershipId) &&
+          incoming().userId == existing().userId &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().clientId == existing().clientId &&
+          (
+            (
+              isWorkspaceMember(workspaceId) &&
+              getAfter(/databases/$(database)/documents/user_client_memberships/$(membershipId)).data.status == incoming().status &&
+              getAfter(/databases/$(database)/documents/user_client_memberships/$(membershipId)).data.role == incoming().role
+            ) ||
+            (
+              isVerified() &&
+              existing().userId == request.auth.uid &&
+              existing().status == 'active' &&
+              incoming().status == 'active' &&
+              incoming().role == existing().role &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['lastLoginAt', 'displayName', 'updatedAt']) &&
+              getAfter(/databases/$(database)/documents/user_client_memberships/$(membershipId)).data == incoming()
+            )
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(membershipId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3v. Portal Assets (Client-Safe Projections without Credentials or Internal Notes)
+      match /portal_assets/{assetId} {
+        allow get: if isValidId(workspaceId) && isValidId(assetId) && (isWorkspaceMember(workspaceId) || (isActiveClientUser(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'services')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientUser(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'services'));
+        allow create, update, delete: if isWorkspaceMember(workspaceId);
+      }
+
+      // 3w. Portal Services (Client-Safe Projections without Supplier Costs or Notes)
+      match /portal_services/{serviceId} {
+        allow get: if isValidId(workspaceId) && isValidId(serviceId) && (isWorkspaceMember(workspaceId) || (isActiveClientUser(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'services')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientUser(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'services'));
+        allow create, update, delete: if isWorkspaceMember(workspaceId);
+      }
+
+      // 3x. Portal Service Pricing (Client-Safe Projections Visible Only to Client Admins with Billing Permission)
+      match /portal_service_pricing/{serviceId} {
+        allow get: if isValidId(workspaceId) && isValidId(serviceId) && (isWorkspaceMember(workspaceId) || (isActiveClientAdmin(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'billing')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientAdmin(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'billing'));
+        allow create, update, delete: if isWorkspaceMember(workspaceId);
+      }
+
+      // 3y. Portal Charges (Client-Safe Charges Visible Only to Client Admins)
+      match /portal_charges/{chargeId} {
+        allow get: if isValidId(workspaceId) && isValidId(chargeId) && (isWorkspaceMember(workspaceId) || (isActiveClientAdmin(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'billing')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientAdmin(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'billing'));
+        allow create, update, delete: if isWorkspaceMember(workspaceId);
+      }
+
+      // 3z. Portal Payments (Client-Safe Payments Visible Only to Client Admins)
+      match /portal_payments/{paymentId} {
+        allow get: if isValidId(workspaceId) && isValidId(paymentId) && (isWorkspaceMember(workspaceId) || (isActiveClientAdmin(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'billing')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientAdmin(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'billing'));
+        allow create, update, delete: if isWorkspaceMember(workspaceId);
+      }
+
+      // 3aa. Portal Projects (Client-Safe Published Projects, Milestones & Client Actions)
+      match /portal_projects/{projectId} {
+        allow get: if isValidId(workspaceId) && isValidId(projectId) && (
+          isWorkspaceMember(workspaceId) ||
+          (isActiveClientUser(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'projects') && existing().isPublished == true)
+        );
+        allow list: if isWorkspaceMember(workspaceId) || (
+          isVerified() && isActiveClientUser(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'projects') && resource.data.isPublished == true
+        );
+        allow create, delete: if isWorkspaceMember(workspaceId);
+        allow update: if isWorkspaceMember(workspaceId) || (
+          isActiveClientUser(workspaceId, existing().clientId) &&
+          isPortalSectionEnabled(workspaceId, 'projects') &&
+          existing().isPublished == true &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['requestedActions', 'clientActions', 'updatedAt'])
+        );
+      }
+
+      // 3ab. Portal Quotes (Client-Safe Sent Quotes Visible Only to Client Admins)
+      match /portal_quotes/{quoteId} {
+        allow get: if isValidId(workspaceId) && isValidId(quoteId) && (isWorkspaceMember(workspaceId) || (isActiveClientAdmin(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'quotes')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientAdmin(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'quotes'));
+        allow create, delete: if isWorkspaceMember(workspaceId);
+        allow update: if isWorkspaceMember(workspaceId) || (
+          isActiveClientAdmin(workspaceId, existing().clientId) &&
+          isPortalSectionEnabled(workspaceId, 'quotes') &&
+          existing().status == 'sent' &&
+          existing().isCurrentRevision == true &&
+          existing().get('linkedChangeRequestId', '') == '' &&
+          incoming().status in ['accepted', 'declined'] &&
+          incoming().decisionBy == request.auth.uid &&
+          incoming().updatedBy == request.auth.uid &&
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(quoteId)).data.status == 'sent' &&
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(quoteId)).data.isCurrentRevision == true &&
+          getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(quoteId)).data.status == incoming().status &&
+          getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/quotes/$(quoteId)).data.decisionBy == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decisionAt', 'decisionDate', 'decisionBy', 'decisionByName', 'decisionReference', 'updatedBy', 'updatedAt'])
+        );
+      }
+
+      // 3ac. Support Requests (Shared Across Client Portal & Studio; Client Change Proposal Decisions Strictly Server-Enforced)
+      match /support_requests/{requestId} {
+        allow get: if isValidId(workspaceId) && isValidId(requestId) && (isWorkspaceMember(workspaceId) || (isActiveClientUser(workspaceId, existing().clientId) && isPortalSectionEnabled(workspaceId, 'requests')));
+        allow list: if isWorkspaceMember(workspaceId) || (isVerified() && isActiveClientUser(workspaceId, resource.data.clientId) && isPortalSectionEnabled(workspaceId, 'requests'));
+        allow create: if isValidId(workspaceId) && isValidId(requestId) && isValidSupportRequest(incoming()) && (
+          (isWorkspaceMember(workspaceId) && isValidStudioChangeRequestProject(workspaceId, incoming())) ||
+          (isActiveClientUser(workspaceId, incoming().clientId) && isPortalSectionEnabled(workspaceId, 'requests') && incoming().createdBy == request.auth.uid && isValidClientChangeRequestProject(workspaceId, incoming()))
+        );
+        allow update: if resource != null && isValidId(workspaceId) && isValidId(requestId) && isValidSupportRequest(incoming()) && (
+          (isWorkspaceMember(workspaceId) && isValidStudioChangeRequestProject(workspaceId, incoming())) ||
+          (
+            isActiveClientUser(workspaceId, existing().clientId) &&
+            isPortalSectionEnabled(workspaceId, 'requests') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUrgency', 'reopenedAt', 'reopenedByUid', 'reopenedByName', 'reopenReason', 'lastReplyAt', 'lastReplyByRole', 'replyCount', 'updatedAt']) &&
+            (existing().get('requestType', 'support') != 'change_request' || incoming().status == existing().status)
+          )
+        );
+        allow delete: if isWorkspaceMember(workspaceId) && existing().isDemo == true;
+
+        // 3ac.1 Public Replies
+        match /replies/{replyId} {
+          allow get, list: if isWorkspaceMember(workspaceId) || (isActiveClientUser(workspaceId, get(/databases/$(database)/documents/workspaces/$(workspaceId)/support_requests/$(requestId)).data.clientId) && isPortalSectionEnabled(workspaceId, 'requests'));
+          allow create: if isValidId(workspaceId) && isValidId(requestId) && isValidId(replyId) && isValidSupportRequestReply(incoming()) && (
+            isWorkspaceMember(workspaceId) ||
+            (isActiveClientUser(workspaceId, get(/databases/$(database)/documents/workspaces/$(workspaceId)/support_requests/$(requestId)).data.clientId) && isPortalSectionEnabled(workspaceId, 'requests') && incoming().authorType == 'client' && incoming().authorUid == request.auth.uid)
+          );
+          allow update, delete: if false;
+        }
+      }
+
+      // 3ad. Support Request Internal Records (Studio-Only! Zero Client Visibility)
+      match /support_request_internal/{requestId} {
+        allow get, write: if isValidId(workspaceId) && isValidId(requestId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3ae. Support Request Internal Notes (Studio-Only! Zero Client Visibility)
+      match /support_request_notes/{noteId} {
+        allow get, write: if isValidId(workspaceId) && isValidId(noteId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3af. Portal Notifications (Scoped to Authorized Recipients)
+      match /portal_notifications/{notificationId} {
+        allow get: if isValidId(workspaceId) && isValidId(notificationId) &&
+          canReadPortalNotification(workspaceId, existing());
+        allow list: if isValidId(workspaceId) &&
+          canReadPortalNotification(workspaceId, resource.data);
+        allow create: if isValidId(workspaceId) && isValidId(notificationId) &&
+          isValidPortalNotification(incoming()) &&
+          incoming().id == notificationId &&
+          incoming().workspaceId == workspaceId &&
+          (!('read' in incoming()) || incoming().read == false) &&
+          (
+            (
+              isWorkspaceMember(workspaceId) &&
+              (!('createdBy' in incoming()) || incoming().createdBy == request.auth.uid || incoming().createdBy == 'system')
+            ) ||
+            (
+              incoming().recipientScope == 'studio' &&
+              'clientId' in incoming() && incoming().clientId is string && incoming().clientId != '' &&
+              isActiveClientUser(workspaceId, incoming().clientId) &&
+              (!('createdBy' in incoming()) || incoming().createdBy == request.auth.uid) &&
+              (!('targetUserUid' in incoming()) || incoming().targetUserUid == '') &&
+              (!('recipientUserId' in incoming()) || incoming().recipientUserId == '')
+            )
+          );
+        allow update: if isValidId(workspaceId) && isValidId(notificationId) &&
+          canReadPortalNotification(workspaceId, existing()) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().recipientScope == existing().recipientScope &&
+          incoming().eventType == existing().eventType &&
+          incoming().title == existing().title &&
+          incoming().createdAt == existing().createdAt &&
+          (!('read' in incoming()) || incoming().read is bool) &&
+          (!('readAt' in incoming()) || (incoming().readAt is string && incoming().readAt.size() <= 64)) &&
+          (!('readByUids' in incoming()) || (incoming().readByUids is list && incoming().readByUids.size() <= 200)) &&
+          (!('updatedAt' in incoming()) || (incoming().updatedAt is string && incoming().updatedAt.size() <= 64)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt', 'readByUids', 'updatedAt']);
+        allow delete: if isValidId(workspaceId) && isValidId(notificationId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3ag. Leads / Inquiries (Studio-Only; Client Portal Denied; Client SDK Creates Denied; Studio Managed Updates)
+      match /leads/{leadId} {
+        allow get: if isValidId(workspaceId) && isValidId(leadId) && isWorkspaceMember(workspaceId);
+        allow list: if isValidId(workspaceId) && isWorkspaceMember(workspaceId);
+        allow create: if false; // Created exclusively via trusted server endpoints (Admin SDK)
+        allow update: if isSignedIn() &&
+          isValidId(workspaceId) && isValidId(leadId) &&
+          isValidLead(incoming()) &&
+          isWorkspaceMember(workspaceId) &&
+          incoming().id == existing().id &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().source == existing().source &&
+          (!('inquiryId' in existing()) || ('inquiryId' in incoming() && incoming().inquiryId == existing().inquiryId)) &&
+          (!('createdByUid' in existing()) || ('createdByUid' in incoming() && incoming().createdByUid == existing().createdByUid)) &&
+          (!('convertedClientId' in existing()) || existing().convertedClientId == '' || ('convertedClientId' in incoming() && incoming().convertedClientId == existing().convertedClientId)) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'contactName', 'contactEmail', 'contactPhone', 'companyName', 'projectTitle',
+            'projectBrief', 'selectedServices', 'budgetRange', 'targetTimeline',
+            'portfolioReference', 'leadChannel', 'status', 'internalNotes',
+            'convertedClientId', 'convertedClientName', 'convertedAt',
+            'convertedByUid', 'convertedByName', 'closedReason',
+            'updatedByUid', 'updatedByName', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(leadId) && isWorkspaceMember(workspaceId);
+      }
+
+      // 3ah. Leads Idempotency Index (Backend / Server Only)
+      match /leads_idempotency/{idempId} {
+        allow read, write: if false; // Admin SDK only
+      }
+    }
+  }
+}

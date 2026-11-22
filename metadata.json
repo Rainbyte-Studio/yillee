@@ -1,0 +1,6 @@
+{
+  "name": "Yillee — Studio & Client Renewals CRM",
+  "description": "Clients, projects, websites, and recurring service renewals — together. A calm, Liquid Glass SaaS CRM for web studios and digital agencies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

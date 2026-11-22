@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yillee — Studio &amp; Client Renewals CRM</title>
+    <meta name="description" content="Clients, quotes, projects, assets, recurring service renewals, and studio expenses — together. A calm, Liquid Glass SaaS CRM for web studios and digital agencies." />
+    <meta property="og:title" content="Yillee — Studio &amp; Client Renewals CRM" />
+    <meta property="og:description" content="Clients, quotes, projects, assets, recurring service renewals, and studio expenses — together. A calm, Liquid Glass SaaS CRM for web studios and digital agencies." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700&family=Pacifico&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('yille_theme_pref') || 'system';
+          var isDark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+          if (localStorage.getItem('yille_reduce_transparency') === 'true') {
+            document.documentElement.classList.add('reduce-transparency');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased selection:bg-[#0066DD]/15 selection:text-[#0058C4] dark:selection:bg-[#0A84FF]/25 dark:selection:text-[#64AAFF]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

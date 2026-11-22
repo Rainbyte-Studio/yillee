@@ -1,0 +1,1012 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and personal UI preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "reducedTransparency": { "type": "boolean" },
+        "activeWorkspaceId": { "type": "string", "maxLength": 128 },
+        "dismissedSetupChecklists": { "type": "object" },
+        "notificationPreferences": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "themePreference", "reducedTransparency", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Independent studio or agency workspace owning its CRM and financial records.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "logoText": { "type": "string", "maxLength": 12 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "contactPhone": { "type": "string", "maxLength": 50 },
+        "billingAddress": { "type": "string", "maxLength": 500 },
+        "taxId": { "type": "string", "maxLength": 80 },
+        "defaultCurrency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "dateFormat": { "type": "string", "enum": ["DD/MM/YYYY", "YYYY-MM-DD", "MM/DD/YYYY"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hasDemoData": { "type": "boolean" },
+        "businessDetailsConfirmed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "defaultCurrency", "timezone", "dateFormat", "ownerId", "hasDemoData", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Membership record granting a user Owner or Member role in a workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "workspaceId", "workspaceName", "email", "displayName", "role", "addedBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceEntitlement": {
+      "title": "WorkspaceEntitlement",
+      "description": "Isolated future Yille SaaS plan entitlement for a workspace (distinct from services sold to clients).",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planCode": { "type": "string", "enum": ["founding_studio", "studio_pro", "agency"] },
+        "status": { "type": "string", "enum": ["active", "trialing", "past_due"] },
+        "seatLimit": { "type": "number" },
+        "clientLimit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "planCode", "status", "seatLimit", "clientLimit", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "An incoming project inquiry / sales lead received from Rainbyte Studio or created manually by authorized Studio members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inquiryId": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["new", "contacted", "qualified", "converted", "closed"] },
+        "source": { "type": "string", "maxLength": 64 },
+        "leadChannel": { "type": "string", "maxLength": 32, "enum": ["website", "email", "phone", "referral", "social_media", "other"] },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "contactPhone": { "type": "string", "maxLength": 50 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "projectBrief": { "type": "string", "maxLength": 5000 },
+        "selectedServices": { "type": "array" },
+        "budgetRange": { "type": "string", "maxLength": 80 },
+        "targetTimeline": { "type": "string", "maxLength": 80 },
+        "portfolioReference": { "type": "string", "maxLength": 500 },
+        "internalNotes": { "type": "string", "maxLength": 5000 },
+        "convertedClientId": { "type": "string", "maxLength": 128 },
+        "convertedClientName": { "type": "string", "maxLength": 160 },
+        "convertedAt": { "type": "string", "format": "date-time" },
+        "convertedByUid": { "type": "string", "maxLength": 128 },
+        "convertedByName": { "type": "string", "maxLength": 160 },
+        "closedReason": { "type": "string", "maxLength": 500 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 160 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 160 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "status", "source", "contactName", "contactEmail", "projectBrief", "createdAt", "updatedAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "A workspace client business or individual.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "billingAddress": { "type": "string", "maxLength": 500 },
+        "taxId": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "contactName", "email", "phone", "billingAddress", "taxId", "notes", "status", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A website, e-commerce, redesign, or custom project for a client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "projectType": { "type": "string", "enum": ["website", "ecommerce", "redesign", "custom"] },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "awaiting_client", "ready_for_review", "completed", "cancelled"] },
+        "agreedFeeMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "websiteId": { "type": "string", "maxLength": 128 },
+        "initialChargeId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "checklist": { "type": "array" },
+        "estimatedMinutes": { "type": "number" },
+        "budgetBaselineDate": { "type": "string", "maxLength": 20 },
+        "budgetWarningThresholdPercent": { "type": "number" },
+        "budgetBaselineMinutes": { "type": "number" },
+        "budgetRevisionNumber": { "type": "number" },
+        "budgetRevisionNotes": { "type": "string", "maxLength": 2000 },
+        "budgetHistory": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "name", "description", "projectType", "status", "agreedFeeMinor", "currency", "startDate", "targetDate", "websiteId", "initialChargeId", "notes", "checklist", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Website": {
+      "title": "Website",
+      "description": "An ongoing managed digital asset (website, e-commerce store, web application, or custom property) belonging to a client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetType": { "type": "string", "enum": ["website", "ecommerce_store", "web_application", "custom"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "url": { "type": "string", "maxLength": 300 },
+        "platform": { "type": "string", "maxLength": 100 },
+        "hostingProvider": { "type": "string", "maxLength": 100 },
+        "registrar": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["launching", "live", "maintenance", "retired"] },
+        "ownershipBilling": { "type": "string", "enum": ["studio_managed", "client_direct", "shared"] },
+        "credentialRef": { "type": "string", "maxLength": 250 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "name", "url", "platform", "hostingProvider", "registrar", "status", "ownershipBilling", "credentialRef", "notes", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "A reusable studio service catalog item that requires no client and creates no financial obligation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["hosting", "support", "domain", "license", "care", "custom"] },
+        "billingType": { "type": "string", "enum": ["one_time", "recurring"] },
+        "defaultPriceMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "billingInterval": { "type": "string", "enum": ["monthly", "annual", "biennial"] },
+        "directCostMinor": { "type": "number", "description": "Optional estimated direct cost in minor units, or null when unknown." },
+        "defaultScope": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "description", "category", "billingType", "defaultPriceMinor", "currency", "directCostMinor", "defaultScope", "status", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "A one-time or recurring service sold to a client (hosting, support, domain, license, care, custom).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "websiteId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["hosting", "support", "domain", "license", "care", "custom"] },
+        "billingType": { "type": "string", "enum": ["one_time", "recurring"] },
+        "sellingPriceMinor": { "type": "number" },
+        "directCostMinor": { "type": "number", "description": "Optional estimated direct provider cost in minor units, or null when unknown." },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "billingInterval": { "type": "string", "enum": ["monthly", "annual", "biennial"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "performedDate": { "type": "string", "maxLength": 20 },
+        "coverageStartDate": { "type": "string", "maxLength": 20 },
+        "coverageEndDate": { "type": "string", "maxLength": 20 },
+        "nextRenewalDate": { "type": "string", "maxLength": 20 },
+        "paymentDueDate": { "type": "string", "maxLength": 20 },
+        "provider": { "type": "string", "maxLength": 120 },
+        "providerRenewalDate": { "type": "string", "maxLength": 20 },
+        "providerAutoRenew": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["proposed", "pending_activation", "in_progress", "active", "completed", "paused", "cancelled"] },
+        "sourceCatalogItemId": { "type": "string", "maxLength": 128 },
+        "sourceQuoteId": { "type": "string", "maxLength": 128 },
+        "sourceQuoteLineItemId": { "type": "string", "maxLength": 128 },
+        "linkedChargeId": { "type": "string", "maxLength": 128 },
+        "includedMinutesPerPeriod": { "type": "number" },
+        "currentPeriodIncludedMinutesSnapshot": { "type": "number" },
+        "renewalStatus": { "type": "string", "enum": ["upcoming", "due_soon", "Action_required", "renewed", "overdue_unresolved"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "websiteId", "name", "category", "sellingPriceMinor", "directCostMinor", "currency", "billingInterval", "startDate", "coverageStartDate", "coverageEndDate", "nextRenewalDate", "paymentDueDate", "provider", "providerRenewalDate", "providerAutoRenew", "status", "notes", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RenewalRecord": {
+      "title": "RenewalRecord",
+      "description": "Immutable historical snapshot of a service renewal period and its linked charge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "periodKey": { "type": "string", "maxLength": 64 },
+        "coverageStart": { "type": "string", "maxLength": 20 },
+        "coverageEnd": { "type": "string", "maxLength": 20 },
+        "sellingPriceMinor": { "type": "number" },
+        "directCostMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "chargeId": { "type": "string", "maxLength": 128 },
+        "outcome": { "type": "string", "enum": ["renewed", "cancelled", "adjusted"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "includedMinutesSnapshot": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "serviceId", "clientId", "periodKey", "coverageStart", "coverageEnd", "sellingPriceMinor", "directCostMinor", "currency", "chargeId", "outcome", "notes", "isDemo", "createdBy", "createdAt"]
+    },
+    "Charge": {
+      "title": "Charge",
+      "description": "Money owed by a client (project fee, one-time service, service renewal, or additional billable work).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceType": { "type": "string", "enum": ["project", "service_renewal", "service_one_time", "additional_work"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "quoteId": { "type": "string", "maxLength": 128 },
+        "renewalId": { "type": "string", "maxLength": 128 },
+        "periodKey": { "type": "string", "maxLength": 64 },
+        "coveredServiceIds": { "type": "array" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "amountMinor": { "type": "number" },
+        "paidMinor": { "type": "number" },
+        "remainingMinor": { "type": "number" },
+        "isVoid": { "type": "boolean" },
+        "voidReason": { "type": "string", "maxLength": 500 },
+        "externalInvoiceRef": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "sourceType", "sourceId", "description", "issueDate", "dueDate", "currency", "amountMinor", "paidMinor", "remainingMinor", "isVoid", "voidReason", "externalInvoiceRef", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Money received and allocated against a specific charge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chargeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "method": { "type": "string", "enum": ["bank_transfer", "card", "cash", "other"] },
+        "reference": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "isCorrection": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "chargeId", "amountMinor", "currency", "paymentDate", "method", "reference", "notes", "isCorrection", "isDemo", "createdBy", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Operational or support task linked to a client, project, website, or service.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "websiteId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "assigneeName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "waiting", "done"] },
+        "billingClassification": { "type": "string", "enum": ["standard", "included_in_package", "billable_extra"] },
+        "timeSpentMinutes": { "type": "number" },
+        "legacyUnattributedMinutes": { "type": "number" },
+        "sourceChangeRequestId": { "type": "string", "maxLength": 128 },
+        "sourceQuoteId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "projectId", "websiteId", "serviceId", "title", "description", "dueDate", "priority", "assigneeName", "status", "billingClassification", "timeSpentMinutes", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Commercial offer for a client containing separated one-time and recurring line items, revision chain metadata, frozen sent snapshots, and idempotent conversion tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "rootQuoteId": { "type": "string", "maxLength": 128 },
+        "revisionNumber": { "type": "number" },
+        "isCurrentRevision": { "type": "boolean" },
+        "previousRevisionQuoteId": { "type": "string", "maxLength": 128 },
+        "supersededByQuoteId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "linkedProjectId": { "type": "string", "maxLength": 128 },
+        "linkedChangeRequestId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "validUntilDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["draft", "sent", "accepted", "declined", "expired"] },
+        "lineItems": { "type": "array" },
+        "oneTimeTotalMinor": { "type": "number" },
+        "recurringMonthlyMinor": { "type": "number" },
+        "recurringAnnualMinor": { "type": "number" },
+        "recurringBiennialMinor": { "type": "number" },
+        "annualizedRecurringEstimateMinor": { "type": "number" },
+        "scopeAndDeliverables": { "type": "string", "maxLength": 4000 },
+        "exclusions": { "type": "string", "maxLength": 3000 },
+        "paymentTerms": { "type": "string", "maxLength": 2000 },
+        "recurringStartConditions": { "type": "string", "maxLength": 2000 },
+        "taxHandlingStatement": { "type": "string", "maxLength": 300 },
+        "clientFacingNotes": { "type": "string", "maxLength": 2000 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "sentAt": { "type": "string", "maxLength": 40 },
+        "sentBy": { "type": "string", "maxLength": 128 },
+        "decisionAt": { "type": "string", "maxLength": 40 },
+        "decisionDate": { "type": "string", "maxLength": 20 },
+        "decisionBy": { "type": "string", "maxLength": 128 },
+        "decisionByName": { "type": "string", "maxLength": 120 },
+        "decisionReference": { "type": "string", "maxLength": 500 },
+        "declineReasonCategory": { "type": "string", "enum": ["", "budget", "timing", "chose_another_provider", "scope_mismatch", "project_postponed", "no_reason_provided", "other"] },
+        "declineReasonNotes": { "type": "string", "maxLength": 1000 },
+        "responsibleMemberUid": { "type": "string", "maxLength": 128 },
+        "responsibleMemberName": { "type": "string", "maxLength": 120 },
+        "nextFollowUpDate": { "type": "string", "maxLength": 20 },
+        "nextActionNote": { "type": "string", "maxLength": 500 },
+        "lastContactDate": { "type": "string", "maxLength": 20 },
+        "lastContactAt": { "type": "string", "maxLength": 64 },
+        "lastContactChannel": { "type": "string", "enum": ["", "email", "phone", "meeting", "other"] },
+        "lastContactSummary": { "type": "string", "maxLength": 300 },
+        "linkedFollowUpTaskId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "quoteNumber", "rootQuoteId", "revisionNumber", "isCurrentRevision", "previousRevisionQuoteId", "supersededByQuoteId", "clientId", "title", "currency", "issueDate", "validUntilDate", "status", "lineItems", "oneTimeTotalMinor", "recurringMonthlyMinor", "recurringAnnualMinor", "recurringBiennialMinor", "annualizedRecurringEstimateMinor", "scopeAndDeliverables", "exclusions", "paymentTerms", "recurringStartConditions", "taxHandlingStatement", "clientFacingNotes", "internalNotes", "sentAt", "sentBy", "decisionAt", "decisionDate", "decisionBy", "decisionByName", "decisionReference", "isDemo", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "QuoteCommunicationLog": {
+      "title": "QuoteCommunicationLog",
+      "description": "Studio-only manually recorded client communication entry for a quote.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rootQuoteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quoteNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "revisionNumber": { "type": "number" },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactedAt": { "type": "string", "maxLength": 64 },
+        "contactDate": { "type": "string", "maxLength": 20 },
+        "channel": { "type": "string", "enum": ["email", "phone", "meeting", "other"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "outcome": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "nextFollowUpDecision": { "type": "string", "enum": ["keep", "reschedule", "clear"] },
+        "nextFollowUpDateAfter": { "type": "string", "maxLength": 20 },
+        "nextActionNoteAfter": { "type": "string", "maxLength": 500 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "isManualLog": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "quoteId", "rootQuoteId", "quoteNumber", "revisionNumber", "clientId", "contactedAt", "contactDate", "channel", "summary", "outcome", "nextFollowUpDecision", "nextFollowUpDateAfter", "nextActionNoteAfter", "actorUid", "actorName", "isManualLog", "isDemo", "createdAt"]
+    },
+    "PackageTemplate": {
+      "title": "PackageTemplate",
+      "description": "Reusable workspace package template containing default one-time and recurring line items, scope, exclusions, and payment terms.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "defaultLineItems": { "type": "array" },
+        "defaultScopeAndDeliverables": { "type": "string", "maxLength": 4000 },
+        "defaultExclusions": { "type": "string", "maxLength": 3000 },
+        "defaultPaymentTerms": { "type": "string", "maxLength": 2000 },
+        "defaultRecurringStartConditions": { "type": "string", "maxLength": 2000 },
+        "defaultTaxHandlingStatement": { "type": "string", "maxLength": 300 },
+        "defaultValidityDays": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "description", "currency", "defaultLineItems", "defaultScopeAndDeliverables", "defaultExclusions", "defaultPaymentTerms", "defaultRecurringStartConditions", "defaultTaxHandlingStatement", "defaultValidityDays", "status", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Workspace-scoped external supplier or vendor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["hosting", "registrar", "software", "contractor", "other"] },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "website": { "type": "string", "maxLength": 300 },
+        "billingDetails": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "name", "category", "contactEmail", "website", "billingDetails", "notes", "status", "isDemo", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Workspace-scoped studio expense occurrence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["hosting", "registrar", "software", "contractor", "other"] },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "amountMinor": { "type": "number" },
+        "paidMinor": { "type": "number" },
+        "remainingMinor": { "type": "number" },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "coverageStartDate": { "type": "string", "maxLength": 20 },
+        "coverageEndDate": { "type": "string", "maxLength": 20 },
+        "supplierInvoiceRef": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "scheduleId": { "type": "string", "maxLength": 128 },
+        "schedulePeriodKey": { "type": "string", "maxLength": 128 },
+        "linkedAssetIds": { "type": "array", "items": { "type": "string" } },
+        "linkedServiceIds": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["active", "voided", "archived"] },
+        "voidReason": { "type": "string", "maxLength": 400 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "supplierId", "description", "category", "currency", "amountMinor", "paidMinor", "remainingMinor", "issueDate", "dueDate", "coverageStartDate", "coverageEndDate", "supplierInvoiceRef", "notes", "scheduleId", "schedulePeriodKey", "linkedAssetIds", "linkedServiceIds", "status", "voidReason", "isDemo", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ExpensePayment": {
+      "title": "ExpensePayment",
+      "description": "Workspace-scoped payment or correction made to a supplier against an expense.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "expenseId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "method": { "type": "string", "enum": ["bank_transfer", "card", "cash", "other"] },
+        "reference": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "isCorrection": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "expenseId", "supplierId", "amountMinor", "currency", "paymentDate", "method", "reference", "notes", "isCorrection", "isDemo", "createdBy", "createdAt"]
+    },
+    "RecurringExpenseSchedule": {
+      "title": "RecurringExpenseSchedule",
+      "description": "Workspace-scoped recurring supplier cost schedule and renewal reminder configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["hosting", "registrar", "software", "contractor", "other"] },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "expectedAmountMinor": { "type": "number" },
+        "billingInterval": { "type": "string", "enum": ["monthly", "annual", "biennial"] },
+        "nextRenewalDate": { "type": "string", "maxLength": 20 },
+        "providerAutoRenew": { "type": "boolean" },
+        "reminderLeadDays": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "paused", "ended"] },
+        "linkedAssetIds": { "type": "array", "items": { "type": "string" } },
+        "linkedServiceIds": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "supplierId", "description", "category", "currency", "expectedAmountMinor", "billingInterval", "nextRenewalDate", "providerAutoRenew", "reminderLeadDays", "status", "linkedAssetIds", "linkedServiceIds", "notes", "isDemo", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ActivityEvent": {
+      "title": "ActivityEvent",
+      "description": "Immutable audit event recording workspace mutations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "eventType": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "enum": ["workspace", "member", "member_invitation", "client", "quote", "quote_communication", "package_template", "project", "website", "service", "service_catalog", "renewal", "charge", "payment", "supplier", "expense", "expense_payment", "expense_schedule", "task", "client_invitation", "client_membership", "portal_settings", "support_request", "time_entry", "member_cost_rate"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "actorUid", "actorName", "eventType", "entityType", "entityId", "clientId", "summary", "isDemo", "createdAt"]
+    },
+    "ClientMembership": {
+      "title": "ClientMembership",
+      "description": "Explicit client user membership linking a verified user account to a client organization in a workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["client_admin", "client_member"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "invitedByName": { "type": "string", "maxLength": 120 },
+        "lastLoginAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "clientName", "workspaceName", "userId", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "ClientInvitation": {
+      "title": "ClientInvitation",
+      "description": "Secure single-use invitation record storing sha256 token hash to invite a client user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["client_admin", "client_member"] },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked", "expired"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "invitedByName": { "type": "string", "maxLength": 120 },
+        "acceptedAt": { "type": "string" },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "revokedAt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "clientName", "workspaceName", "email", "role", "tokenHash", "status", "expiresAt", "invitedByUid", "invitedByName", "createdAt", "updatedAt"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "Client support request or operational request shared across client and studio surfaces.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "requestNumber": { "type": "string", "maxLength": 40 },
+        "requestType": { "type": "string", "enum": ["support", "change_request"] },
+        "category": { "type": "string", "enum": ["support", "change_request", "plan_change", "non_renewal", "billing", "other"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectName": { "type": "string", "maxLength": 160 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "assetName": { "type": "string", "maxLength": 160 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceName": { "type": "string", "maxLength": 160 },
+        "clientUrgency": { "type": "string", "enum": ["standard", "urgent"] },
+        "status": { "type": "string", "enum": ["new", "in_progress", "awaiting_client", "resolved", "closed"] },
+        "requestSource": { "type": "string", "enum": ["client_portal", "studio", "reclassified_from_support"] },
+        "reclassifiedAt": { "type": "string" },
+        "reclassifiedByUid": { "type": "string", "maxLength": 128 },
+        "reclassifiedByName": { "type": "string", "maxLength": 120 },
+        "changeWorkflowState": { "type": "string", "enum": ["submitted", "under_review", "awaiting_client_decision", "approved", "in_progress", "completed", "declined", "cancelled"] },
+        "scopeAssessment": { "type": "string", "enum": ["not_assessed", "included_in_agreement", "additional_billable_work"] },
+        "assessmentSummary": { "type": "string", "maxLength": 4000 },
+        "proposedScopeAndDeliverables": { "type": "string", "maxLength": 4000 },
+        "proposedExclusions": { "type": "string", "maxLength": 3000 },
+        "scheduleImpactType": { "type": "string", "enum": ["no_change", "revised_target_date", "to_be_confirmed"] },
+        "baselineProjectTargetDate": { "type": "string", "maxLength": 20 },
+        "proposedProjectTargetDate": { "type": "string", "maxLength": 20 },
+        "scheduleImpactNotes": { "type": "string", "maxLength": 2000 },
+        "proposedAdditionalMinutes": { "type": "number" },
+        "baselineProjectBudgetMinutes": { "type": "number" },
+        "baselineProjectBudgetRevisionNumber": { "type": "number" },
+        "linkedQuoteId": { "type": "string", "maxLength": 128 },
+        "linkedQuoteNumber": { "type": "string", "maxLength": 40 },
+        "linkedQuoteRevisionNumber": { "type": "number" },
+        "currentProposal": { "type": "object" },
+        "approvedProposalSnapshot": { "type": "object" },
+        "proposalHistory": { "type": "array" },
+        "decisionHistory": { "type": "array" },
+        "execution": { "type": "object" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdByRole": { "type": "string" },
+        "lastReplyAt": { "type": "string" },
+        "replyCount": { "type": "number" },
+        "reopenedAt": { "type": "string" },
+        "reopenedByUid": { "type": "string", "maxLength": 128 },
+        "reopenedByName": { "type": "string", "maxLength": 120 },
+        "reopenReason": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "clientName", "requestNumber", "category", "subject", "description", "clientUrgency", "status", "createdBy", "createdByName", "createdAt", "updatedAt"]
+    },
+    "TimeEntry": {
+      "title": "TimeEntry",
+      "description": "Shared studio-only work time entry stored in integer minutes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "workDate": { "type": "string", "maxLength": 20 },
+        "durationMinutes": { "type": "number" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "changeRequestId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "servicePeriodKey": { "type": "string", "maxLength": 64 },
+        "classification": { "type": "string", "enum": ["included", "additional_billable", "internal"] },
+        "timerSessionId": { "type": "string", "maxLength": 128 },
+        "isVoid": { "type": "boolean" },
+        "voidReason": { "type": "string", "maxLength": 500 },
+        "revisionNumber": { "type": "number" },
+        "revisionHistory": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "clientId", "userId", "userDisplayName", "workDate", "durationMinutes", "description", "projectId", "taskId", "requestId", "changeRequestId", "serviceId", "servicePeriodKey", "classification", "revisionNumber", "revisionHistory", "isDemo", "createdBy", "createdByName", "updatedBy", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "ActiveWorkspaceTimer": {
+      "title": "ActiveWorkspaceTimer",
+      "description": "Persisted running timer per user per workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timerSessionId": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "changeRequestId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "servicePeriodKey": { "type": "string", "maxLength": 64 },
+        "classification": { "type": "string", "enum": ["included", "additional_billable", "internal"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "timerSessionId", "workspaceId", "userId", "userDisplayName", "startedAt", "description", "clientId", "projectId", "taskId", "requestId", "changeRequestId", "serviceId", "servicePeriodKey", "classification", "updatedAt"]
+    },
+    "MemberCostRate": {
+      "title": "MemberCostRate",
+      "description": "Owner-only internal hourly labor cost rate per person with effective date.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "hourlyCostMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "effectiveFrom": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "userId", "userDisplayName", "hourlyCostMinor", "currency", "effectiveFrom", "notes", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TimeEntryCostSnapshot": {
+      "title": "TimeEntryCostSnapshot",
+      "description": "Owner-only immutable historical labor cost snapshot for a finalized time entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workDate": { "type": "string", "maxLength": 20 },
+        "durationMinutes": { "type": "number" },
+        "rateId": { "type": "string", "maxLength": 128 },
+        "hourlyCostMinor": { "type": "number" },
+        "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+        "laborCostMinor": { "type": "number" },
+        "effectiveFrom": { "type": "string", "maxLength": 20 },
+        "snapshottedAt": { "type": "string", "format": "date-time" },
+        "snapshottedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "entryId", "workspaceId", "userId", "workDate", "durationMinutes", "rateId", "hourlyCostMinor", "currency", "laborCostMinor", "effectiveFrom", "snapshottedAt", "snapshottedBy"]
+    },
+    "WorkspaceMemberInvitation": {
+      "title": "WorkspaceMemberInvitation",
+      "description": "Secure single-use invitation record storing SHA-256 tokenHash to invite a studio team member (owner or member) by email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "workspaceId": { "type": "string", "maxLength": 128 },
+        "workspaceName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "invitedDisplayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "tokenHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked", "expired"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "invitedByName": { "type": "string", "maxLength": 120 },
+        "acceptedAt": { "type": "string" },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "revokedAt": { "type": "string" },
+        "revokedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "workspaceName", "email", "role", "tokenHash", "status", "expiresAt", "invitedByUid", "invitedByName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile and theme preferences isolated to the authenticated user."
+    },
+    "/user_memberships/{membershipId}": {
+      "schema": "WorkspaceMember",
+      "description": "User-indexed workspace membership pointer allowing secure list queries where userId == request.auth.uid."
+    },
+    "/user_client_memberships/{membershipId}": {
+      "schema": "ClientMembership",
+      "description": "User-indexed client portal membership allowing secure list queries where userId == request.auth.uid."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": "Workspace",
+      "description": "Workspace root document containing studio branding, defaults, and owner metadata."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": "WorkspaceMember",
+      "description": "Authoritative workspace membership and role registry (owner or member)."
+    },
+    "/workspaces/{workspaceId}/member_invitations/{invitationId}": {
+      "schema": "WorkspaceMemberInvitation",
+      "description": "Workspace-scoped single-use studio team member invitations storing SHA-256 token hashes."
+    },
+    "/workspaces/{workspaceId}/entitlements/{entitlementId}": {
+      "schema": "WorkspaceEntitlement",
+      "description": "Isolated future Yillee SaaS plan entitlement for the workspace."
+    },
+    "/workspaces/{workspaceId}/portal_config/{configId}": {
+      "description": "Workspace-wide client portal configuration, enabled sections, and client permissions."
+    },
+    "/workspaces/{workspaceId}/portal_clients/{clientId}": {
+      "description": "Client-safe portal profile and enablement status."
+    },
+    "/workspaces/{workspaceId}/client_invitations/{invitationId}": {
+      "schema": "ClientInvitation",
+      "description": "Workspace-scoped single-use client portal invitations with token hashes."
+    },
+    "/workspaces/{workspaceId}/client_memberships/{membershipId}": {
+      "schema": "ClientMembership",
+      "description": "Workspace-scoped client memberships authoritative registry."
+    },
+    "/workspaces/{workspaceId}/portal_assets/{assetId}": {
+      "description": "Client-safe asset projections without credentials or internal notes."
+    },
+    "/workspaces/{workspaceId}/portal_services/{serviceId}": {
+      "description": "Client-safe recurring service projections without supplier costs or notes."
+    },
+    "/workspaces/{workspaceId}/portal_service_pricing/{serviceId}": {
+      "description": "Client-safe recurring service pricing projections visible only to client admins."
+    },
+    "/workspaces/{workspaceId}/portal_charges/{chargeId}": {
+      "description": "Client-safe charge projections visible only to client admins."
+    },
+    "/workspaces/{workspaceId}/portal_payments/{paymentId}": {
+      "description": "Client-safe payment projections visible only to client admins."
+    },
+    "/workspaces/{workspaceId}/portal_projects/{projectId}": {
+      "description": "Client-safe published project status, milestones, and client action items."
+    },
+    "/workspaces/{workspaceId}/portal_quotes/{quoteId}": {
+      "description": "Client-safe sent quote projections visible only to client admins."
+    },
+    "/workspaces/{workspaceId}/support_requests/{requestId}": {
+      "schema": "SupportRequest",
+      "description": "Client support requests shared between client and studio surfaces."
+    },
+    "/workspaces/{workspaceId}/support_requests/{requestId}/replies/{replyId}": {
+      "description": "Public replies on support requests visible to both client and studio users."
+    },
+    "/workspaces/{workspaceId}/support_request_internal/{requestId}": {
+      "description": "Studio-only triage, priority, assignee, logged minutes, and billing assessment."
+    },
+    "/workspaces/{workspaceId}/support_request_notes/{noteId}": {
+      "description": "Studio-only internal notes on support requests strictly forbidden to clients."
+    },
+    "/workspaces/{workspaceId}/portal_notifications/{notificationId}": {
+      "description": "In-app notifications scoped to authorized studio or client users."
+    },
+    "/workspaces/{workspaceId}/leads/{leadId}": {
+      "schema": "Lead",
+      "description": "Studio-only sales leads and project inquiries ingested via authenticated Rainbyte webhook or created manually via the Studio backend."
+    },
+    "/workspaces/{workspaceId}/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Workspace-scoped client directory."
+    },
+    "/workspaces/{workspaceId}/quotes/{quoteId}": {
+      "schema": "Quote",
+      "description": "Workspace-scoped client quotes and revisions."
+    },
+    "/workspaces/{workspaceId}/quote_communications/{commId}": {
+      "schema": "QuoteCommunicationLog",
+      "description": "Studio-only manually recorded client communication history on quotes."
+    },
+    "/workspaces/{workspaceId}/package_templates/{templateId}": {
+      "schema": "PackageTemplate",
+      "description": "Workspace-scoped reusable package templates."
+    },
+    "/workspaces/{workspaceId}/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Workspace-scoped projects and delivery checklists."
+    },
+    "/workspaces/{workspaceId}/websites/{websiteId}": {
+      "schema": "Website",
+      "description": "Workspace-scoped managed client websites."
+    },
+    "/workspaces/{workspaceId}/service_catalog/{catalogItemId}": {
+      "schema": "ServiceCatalogItem",
+      "description": "Workspace-scoped reusable service catalog items."
+    },
+    "/workspaces/{workspaceId}/services/{serviceId}": {
+      "schema": "Service",
+      "description": "Workspace-scoped one-time and recurring services sold to clients."
+    },
+    "/workspaces/{workspaceId}/renewals/{renewalId}": {
+      "schema": "RenewalRecord",
+      "description": "Workspace-scoped historical service renewal snapshots."
+    },
+    "/workspaces/{workspaceId}/charges/{chargeId}": {
+      "schema": "Charge",
+      "description": "Workspace-scoped charges owed by clients."
+    },
+    "/workspaces/{workspaceId}/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Workspace-scoped payments received against charges."
+    },
+    "/workspaces/{workspaceId}/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Workspace-scoped external suppliers and vendors."
+    },
+    "/workspaces/{workspaceId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Workspace-scoped studio expense occurrences."
+    },
+    "/workspaces/{workspaceId}/expense_payments/{paymentId}": {
+      "schema": "ExpensePayment",
+      "description": "Workspace-scoped supplier payments and corrections against expenses."
+    },
+    "/workspaces/{workspaceId}/recurring_expense_schedules/{scheduleId}": {
+      "schema": "RecurringExpenseSchedule",
+      "description": "Workspace-scoped recurring supplier cost schedules."
+    },
+    "/workspaces/{workspaceId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Workspace-scoped tasks and support items."
+    },
+    "/workspaces/{workspaceId}/time_entries/{entryId}": {
+      "schema": "TimeEntry",
+      "description": "Workspace-scoped studio time entries stored in integer minutes."
+    },
+    "/workspaces/{workspaceId}/active_timers/{userId}": {
+      "schema": "ActiveWorkspaceTimer",
+      "description": "Persisted running timer per user per workspace."
+    },
+    "/workspaces/{workspaceId}/member_cost_rates/{rateId}": {
+      "schema": "MemberCostRate",
+      "description": "Owner-only internal hourly labor cost rates per studio member."
+    },
+    "/workspaces/{workspaceId}/time_entry_costs/{entryId}": {
+      "schema": "TimeEntryCostSnapshot",
+      "description": "Owner-only immutable labor cost snapshots for finalized time entries."
+    },
+    "/workspaces/{workspaceId}/activities/{activityId}": {
+      "schema": "ActivityEvent",
+      "description": "Append-only workspace audit log protected against client edits or deletions."
+    }
+  }
+}

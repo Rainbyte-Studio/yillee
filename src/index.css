@@ -1,0 +1,558 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Typography Families:
+     * - Pacifico Regular 400: exclusively for the Yille product wordmark
+     * - Space Grotesk: page titles, section headings, prominent figures (with Manrope/Noto Sans Greek fallback)
+     * - Manrope: interface body, navigation, tables, forms, buttons, supporting labels
+     */
+    --font-wordmark: 'Pacifico', cursive;
+    --font-display: 'Space Grotesk', 'Manrope', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Manrope', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Centralized Responsive Typography Tokens */
+    --text-page-title: clamp(1.25rem, 1.8vw, 1.5rem);
+    --text-section-heading: clamp(0.95rem, 1.2vw, 1.0625rem);
+    --text-kpi-figure: clamp(1.375rem, 2vw, 1.75rem);
+    --text-body: 0.875rem;
+    --text-table: 0.8125rem;
+    --text-label: 0.75rem;
+
+    /* Separate Theme-Aware Blue Accent Tokens (Light Mode — WCAG AA Measured)
+     * - Primary button background #0066DD with #FFFFFF foreground -> 5.32:1 contrast (>= 4.5:1)
+     * - Link text #0058C4 on #FFFFFF -> 6.45:1 contrast; on #F5F5F7 -> 5.91:1 contrast
+     * - Selected indicator & active step ring #0066DD
+     */
+    --yille-btn-primary-bg: #0066dd;
+    --yille-btn-primary-fg: #ffffff;
+    --yille-btn-primary-hover: #0055bd;
+    --yille-btn-primary-active: #00469e;
+    --yille-btn-primary-disabled-bg: rgba(0, 102, 221, 0.42);
+    --yille-btn-primary-disabled-fg: rgba(255, 255, 255, 0.9);
+
+    --yille-link: #0058c4;
+    --yille-link-hover: #00449e;
+    --yille-link-active: #00357a;
+
+    --yille-indicator: #0066dd;
+    --yille-indicator-subtle: rgba(0, 102, 221, 0.38);
+
+    --yille-focus-ring: #0066dd;
+    --yille-focus-halo: rgba(0, 102, 221, 0.24);
+
+    /* Legacy alias mapping for compatibility */
+    --accent-primary: #0066dd;
+    --yille-accent: var(--yille-btn-primary-bg);
+    --yille-accent-hover: var(--yille-btn-primary-hover);
+    --yille-accent-active: var(--yille-btn-primary-active);
+    --yille-accent-text: var(--yille-link);
+
+    /* Switch Control Tokens (Light Mode) */
+    --yille-switch-on-bg: #0066dd;
+    --yille-switch-on-hover: #0055bd;
+    --yille-switch-off-bg: #d4d4d8;
+    --yille-switch-off-hover: #c4c4cc;
+    --yille-switch-off-border: rgba(17, 17, 20, 0.14);
+
+    /* Semantic Status Tokens (Light Mode) */
+    --semantic-success-text: #15803d;
+    --semantic-success-bg: rgba(21, 128, 61, 0.08);
+    --semantic-success-border: rgba(21, 128, 61, 0.22);
+    --semantic-warning-text: #b45309;
+    --semantic-warning-bg: rgba(180, 83, 9, 0.08);
+    --semantic-warning-border: rgba(180, 83, 9, 0.24);
+    --semantic-danger-text: #b91c1c;
+    --semantic-danger-bg: rgba(185, 28, 28, 0.07);
+    --semantic-danger-border: rgba(185, 28, 28, 0.24);
+
+    /* Neutral Foundation: Soft Off-White Backgrounds & White Content Surfaces (Light) */
+    --surface-canvas: #f5f5f7;
+    --surface-subtle: #eeeef0;
+    --surface-solid: #ffffff;
+    --surface-elevated: #fafafc;
+    --surface-control-Well: rgba(17, 17, 20, 0.055);
+    --border-subtle: rgba(17, 17, 20, 0.085);
+    --border-strong: rgba(17, 17, 20, 0.15);
+
+    /* Typography Hierarchy Tokens (Light) */
+    --text-primary: #111114;
+    --text-secondary: #3a3a42;
+    --text-muted: #666670;
+
+    /* Restrained Neutral Liquid Glass Tokens (Light: Frosted Neutral) */
+    --glass-bg: rgba(245, 245, 247, 0.82);
+    --glass-bg-sidebar: rgba(248, 248, 250, 0.9);
+    --glass-bg-strong: rgba(252, 252, 253, 0.93);
+    --glass-bg-popover: rgba(255, 255, 255, 0.96);
+    --glass-bg-control: rgba(235, 235, 240, 0.8);
+    --glass-border: rgba(17, 17, 20, 0.085);
+    --glass-border-strong: rgba(17, 17, 20, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.84);
+    --glass-shadow: 0 6px 24px -8px rgba(17, 17, 20, 0.06), 0 1px 2px 0 rgba(17, 17, 20, 0.03);
+    --glass-popover-shadow: 0 18px 40px -10px rgba(17, 17, 20, 0.15), 0 2px 6px -1px rgba(17, 17, 20, 0.06);
+    --card-shadow: 0 1px 2px 0 rgba(17, 17, 20, 0.03);
+
+    /* Selected Navigation State (Light: Neutral Surface + Narrow Blue Selection Indicator) */
+    --nav-selected-bg: rgba(17, 17, 20, 0.06);
+    --nav-selected-hover-bg: rgba(17, 17, 20, 0.085);
+    --nav-selected-text: #111114;
+    --nav-selected-border: rgba(17, 17, 20, 0.1);
+    --nav-selected-highlight: rgba(255, 255, 255, 0.75);
+  }
+
+  .dark {
+    /* Separate Theme-Aware Blue Accent Tokens (Dark Mode — WCAG AA Measured)
+     * - Starting token #0A84FF is used for selection indicators and focus rings;
+     *   for small primary button labels with #FFFFFF foreground, darkened to #0070E8 (4.69:1 contrast >= 4.5:1)
+     * - Links & small accent icons: #64AAFF (7.39:1 contrast on #18181D charcoal surface)
+     */
+    --yille-btn-primary-bg: #0070e8;
+    --yille-btn-primary-fg: #ffffff;
+    --yille-btn-primary-hover: #0a84ff;
+    --yille-btn-primary-active: #005ec4;
+    --yille-btn-primary-disabled-bg: rgba(10, 132, 255, 0.35);
+    --yille-btn-primary-disabled-fg: rgba(245, 245, 247, 0.72);
+
+    --yille-link: #64aaff;
+    --yille-link-hover: #82baff;
+    --yille-link-active: #4796ff;
+
+    --yille-indicator: #0a84ff;
+    --yille-indicator-subtle: rgba(100, 170, 255, 0.48);
+
+    --yille-focus-ring: #64aaff;
+    --yille-focus-halo: rgba(10, 132, 255, 0.32);
+
+    /* Legacy alias mapping for compatibility */
+    --accent-primary: #0066dd;
+    --yille-accent: var(--yille-btn-primary-bg);
+    --yille-accent-hover: var(--yille-btn-primary-hover);
+    --yille-accent-active: var(--yille-btn-primary-active);
+    --yille-accent-text: var(--yille-link);
+
+    /* Switch Control Tokens (Dark Mode) */
+    --yille-switch-on-bg: #0066dd;
+    --yille-switch-on-hover: #0055bd;
+    --yille-switch-off-bg: #3f3f46;
+    --yille-switch-off-hover: #52525b;
+    --yille-switch-off-border: rgba(255, 255, 255, 0.18);
+
+    /* Semantic Status Tokens (Dark Mode) */
+    --semantic-success-text: #4ade80;
+    --semantic-success-bg: rgba(74, 222, 128, 0.1);
+    --semantic-success-border: rgba(74, 222, 128, 0.24);
+    --semantic-warning-text: #fbbf24;
+    --semantic-warning-bg: rgba(251, 191, 36, 0.1);
+    --semantic-warning-border: rgba(251, 191, 36, 0.24);
+    --semantic-danger-text: #f87171;
+    --semantic-danger-bg: rgba(248, 113, 113, 0.1);
+    --semantic-danger-border: rgba(248, 113, 113, 0.26);
+
+    /* Neutral Foundation: Near-Black Canvas & Charcoal Content Surfaces (Dark) */
+    --surface-canvas: #0e0e11;
+    --surface-subtle: #141418;
+    --surface-solid: #18181d;
+    --surface-elevated: #202027;
+    --surface-control-Well: rgba(255, 255, 255, 0.06);
+    --border-subtle: rgba(255, 255, 255, 0.085);
+    --border-strong: rgba(255, 255, 255, 0.15);
+
+    /* Typography Hierarchy Tokens (Dark) */
+    --text-primary: #f5f5f7;
+    --text-secondary: #c7c7cf;
+    --text-muted: #9494a0;
+
+    /* Restrained Neutral Liquid Glass Tokens (Dark: Smoked Neutral) */
+    --glass-bg: rgba(14, 14, 17, 0.82);
+    --glass-bg-sidebar: rgba(20, 20, 25, 0.9);
+    --glass-bg-strong: rgba(24, 24, 29, 0.93);
+    --glass-bg-popover: rgba(28, 28, 34, 0.96);
+    --glass-bg-control: rgba(32, 32, 39, 0.84);
+    --glass-border: rgba(255, 255, 255, 0.085);
+    --glass-border-strong: rgba(255, 255, 255, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.45), 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    --glass-popover-shadow: 0 22px 44px -10px rgba(0, 0, 0, 0.65), 0 2px 8px 0 rgba(0, 0, 0, 0.42);
+    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.28);
+
+    /* Selected Navigation State (Dark: Neutral Surface + Narrow Blue Selection Indicator) */
+    --nav-selected-bg: rgba(255, 255, 255, 0.075);
+    --nav-selected-hover-bg: rgba(255, 255, 255, 0.105);
+    --nav-selected-text: #f5f5f7;
+    --nav-selected-border: rgba(255, 255, 255, 0.11);
+    --nav-selected-highlight: rgba(255, 255, 255, 0.07);
+  }
+
+  /* Opaque fallback when user enables reduced transparency in settings or OS */
+  html.reduce-transparency,
+  html.reduce-transparency.dark {
+    --glass-bg: var(--surface-solid);
+    --glass-bg-sidebar: var(--surface-solid);
+    --glass-bg-strong: var(--surface-solid);
+    --glass-bg-popover: var(--surface-solid);
+    --glass-bg-control: var(--surface-elevated);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    :root,
+    .dark {
+      --glass-bg: var(--surface-solid);
+      --glass-bg-sidebar: var(--surface-solid);
+      --glass-bg-strong: var(--surface-solid);
+      --glass-bg-popover: var(--surface-solid);
+      --glass-bg-control: var(--surface-elevated);
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.022em;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  /* Visible keyboard focus ring beyond color alone */
+  :focus-visible {
+    outline: 2px solid var(--yille-focus-ring);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--yille-focus-halo);
+  }
+
+  /* Accessible disabled states distinguishable beyond color alone */
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.54;
+  }
+
+  .font-mono-tabular,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Monochrome Yille Text-Only Wordmark in Pacifico Regular (weight 400) */
+.yille-wordmark {
+  font-family: var(--font-wordmark);
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  letter-spacing: 0em;
+  line-height: 1.38;
+  color: var(--text-primary);
+  user-select: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Centralized Typography Helper Classes */
+.yille-page-title {
+  font-family: var(--font-display);
+  font-size: var(--text-page-title);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.yille-section-title {
+  font-family: var(--font-display);
+  font-size: var(--text-section-heading);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  line-height: 1.35;
+}
+
+.yille-kpi-figure {
+  font-family: var(--font-display);
+  font-size: var(--text-kpi-figure);
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selective Blue Primary Action & Neutral Secondary Action Controls */
+.yille-btn-primary {
+  background-color: var(--yille-btn-primary-bg);
+  color: var(--yille-btn-primary-fg);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.08);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease;
+}
+
+.yille-btn-primary:hover:not(:disabled) {
+  background-color: var(--yille-btn-primary-hover);
+}
+
+.yille-btn-primary:active:not(:disabled) {
+  background-color: var(--yille-btn-primary-active);
+}
+
+.yille-btn-primary:disabled {
+  background-color: var(--yille-btn-primary-disabled-bg);
+  color: var(--yille-btn-primary-disabled-fg);
+  border-color: transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.yille-btn-secondary {
+  background-color: var(--surface-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.yille-btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+}
+
+.yille-btn-secondary:active:not(:disabled) {
+  background-color: var(--surface-control-Well);
+}
+
+.yille-link {
+  color: var(--yille-link);
+  transition: color 140ms ease;
+}
+
+.yille-link:hover {
+  color: var(--yille-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.yille-link:active {
+  color: var(--yille-link-active);
+}
+
+/* Restrained Neutral Liquid Glass Surfaces */
+.liquid-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 0 var(--glass-highlight);
+}
+
+/* Sidebar glass with greater opacity for high legibility */
+.liquid-glass-sidebar {
+  background-color: var(--glass-bg-sidebar);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-color: var(--glass-border);
+  box-shadow: inset -1px 0 0 0 var(--glass-border);
+}
+
+.liquid-glass-strong {
+  background-color: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-color: var(--glass-border-strong);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 0 var(--glass-highlight);
+}
+
+/* Distinct elevated popover/dropdown glass surface */
+.liquid-glass-popover {
+  background-color: var(--glass-bg-popover);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-popover-shadow), inset 0 1px 0 0 var(--glass-highlight);
+}
+
+/* Standalone floating segmented control bar */
+.liquid-glass-control {
+  background-color: var(--glass-bg-control);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 0 var(--glass-highlight);
+}
+
+/* Avoid nested glass-on-glass inside already-blurred parent surfaces */
+.liquid-glass .liquid-glass-control,
+.liquid-glass-sidebar .liquid-glass-control,
+.liquid-glass-strong .liquid-glass-control {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: var(--surface-control-Well);
+}
+
+/* Selected Navigation State: Neutral Surface + Narrow Blue Indicator + Neutral Text/Icon */
+.liquid-glass-nav-selected {
+  position: relative;
+  background-color: var(--nav-selected-bg);
+  color: var(--nav-selected-text);
+  border: 1px solid var(--nav-selected-border);
+  box-shadow: inset 0 1px 0 0 var(--nav-selected-highlight);
+  font-weight: 600;
+}
+
+.liquid-glass-nav-selected:hover {
+  background-color: var(--nav-selected-hover-bg);
+}
+
+.liquid-glass-nav-selected::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 23%;
+  bottom: 23%;
+  width: 3px;
+  border-radius: 9999px;
+  background-color: var(--yille-indicator);
+}
+
+.liquid-glass-nav-selected svg {
+  color: var(--nav-selected-text);
+}
+
+/* Solid Opaque Surfaces for Dense Tables, Forms, and Financial Information */
+.yille-solid-card {
+  background-color: var(--surface-solid);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
+}
+
+html.reduce-transparency .liquid-glass,
+html.reduce-transparency .liquid-glass-sidebar,
+html.reduce-transparency .liquid-glass-strong,
+html.reduce-transparency .liquid-glass-popover,
+html.reduce-transparency .liquid-glass-control {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass,
+  .liquid-glass-sidebar,
+  .liquid-glass-strong,
+  .liquid-glass-popover,
+  .liquid-glass-control {
+    background-color: var(--surface-solid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Dedicated Client-Facing Quote Print / Save as PDF Stylesheet */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+
+  html,
+  body,
+  html.dark,
+  html.dark body {
+    background-color: #ffffff !important;
+    color: #111114 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print,
+  body.yille-printing-quote .yille-app-shell-chrome {
+    display: none !important;
+  }
+
+  .yille-quote-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  .yille-quote-print-sheet {
+    background-color: #ffffff !important;
+    color: #111114 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    user-select: text !important;
+  }
+
+  .yille-quote-print-sheet * {
+    color: #111114 !important;
+    border-color: #d4d4d8 !important;
+  }
+
+  .yille-quote-print-sheet .yille-print-muted {
+    color: #52525b !important;
+  }
+
+  .yille-quote-print-sheet .yille-print-box {
+    background-color: #fafafa !important;
+    border: 1px solid #d4d4d8 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .yille-quote-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+  }
+
+  .yille-quote-print-sheet thead {
+    display: table-header-group !important;
+  }
+
+  .yille-quote-print-sheet tfoot {
+    display: table-footer-group !important;
+  }
+
+  .yille-quote-print-sheet tr,
+  .yille-quote-print-sheet .yille-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
