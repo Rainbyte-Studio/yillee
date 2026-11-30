@@ -1358,6 +1358,7 @@ export type PortalNotificationEventType =
   | 'workspace.role_changed'
   | 'client_invitation_accepted'
   | 'client_membership.revoked'
+  | 'website_inquiry_received'
   | 'support_request_created'
   | 'support_request_reply'
   | 'support_request_reopened'
@@ -1610,6 +1611,12 @@ export type ManualLeadChannel =
 
 export interface LeadRawMetadata {
   receivedAt: string;
+  submittedAt?: string;
+  sourcePage?: string;
+  projectOrigin?: string;
+  referenceProjectId?: string;
+  desiredOutcomes?: string;
+  inquiryFingerprint?: string;
   clientIp?: string;
   userAgent?: string;
   referer?: string;

@@ -76,6 +76,7 @@ const CLOSED_REASON_PRESETS = [
 interface LeadsViewProps {
   workspace: Workspace;
   leads: Lead[];
+  notificationTarget?: { workspaceId: string; leadId: string } | null;
   clients: Client[];
   loading?: boolean;
   loadError?: string | null;
@@ -107,6 +108,7 @@ interface LeadsViewProps {
 
 export function LeadsView({
   workspace,
+  notificationTarget,
   leads,
   clients,
   loading = false,
@@ -185,6 +187,10 @@ export function LeadsView({
       );
     });
   }, [leads, statusFilter, sourceFilter, searchQuery]);
+
+  useEffect(() => {
+    setSelectedLeadId(notificationTarget?.workspaceId === workspace.id ? notificationTarget.leadId : null);
+  }, [notificationTarget, workspace.id]);
 
   const activeLead = useMemo(() => {
     return leads.find((l) => l.id === selectedLeadId) || null;
@@ -791,6 +797,12 @@ export function LeadsView({
                     </span>
                   )}
                 </div>
+                {activeLead.rawPayloadMetadata?.desiredOutcomes && (
+                  <div className="text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
+                    <div className="font-semibold">Desired outcomes</div>
+                    {activeLead.rawPayloadMetadata.desiredOutcomes}
+                  </div>
+                )}
               </div>
 
               {/* Scope, Budget & Timeline Details */}

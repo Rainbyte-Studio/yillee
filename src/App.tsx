@@ -562,6 +562,7 @@ function YilleShell() {
     const resolved = resolveRouteFromLocation();
     return resolved?.billingTab || 'charges';
   });
+  const [leadNotificationTarget, setLeadNotificationTarget] = useState<{ workspaceId: string; leadId: string } | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -627,6 +628,7 @@ function YilleShell() {
   ) => {
     setPublicRoute(null);
     setActiveSection(section);
+    setLeadNotificationTarget(null);
     if (section !== 'clients') {
       setSelectedClientId(null);
     }
@@ -1529,7 +1531,11 @@ function YilleShell() {
 
   const handleSelectStudioNotification = async (notif: PortalNotification) => {
     if (notif.actionType === 'lead_review' || notif.actionUrl === '/#leads') {
+      if (!activeWorkspaceId || notif.workspaceId !== activeWorkspaceId || notif.recipientScope !== 'studio') return;
       navigateToSection('leads');
+      if (notif.relatedEntityId && /^[a-zA-Z0-9_-]{1,128}$/.test(notif.relatedEntityId)) {
+        setLeadNotificationTarget({ workspaceId: activeWorkspaceId, leadId: notif.relatedEntityId });
+      }
       return;
     }
     const resolution = validateAndResolveNotificationNavigation({
@@ -2338,6 +2344,7 @@ function YilleShell() {
               {activeSection === 'leads' && (
                 <LeadsView
                   workspace={activeWorkspace}
+                  notificationTarget={leadNotificationTarget}
                   leads={leads}
                   clients={clients}
                   loading={leadsLoading}

@@ -29,6 +29,7 @@ import {
 } from '../../server';
 import {
   buildPortalInvitationUrl,
+  prepareLeadClientConversion,
   computeDeterministicClientMembershipId,
   hashInvitationTokenSync,
 } from '../domain/businessLogic';
@@ -57,6 +58,7 @@ import {
 } from '../server/workspaceMemberInvitationService';
 import { syncUserProfileIdentityOnServer } from '../server/accountIdentityService';
 import { createManualLeadOnServer } from '../server/manualLeadService';
+import { computeRainbyteWebhookSignature } from '../server/rainbyteInquiryWebhookService';
 
 /**
  * Isolated demo project ID that strictly connects to the local Firestore Emulator
@@ -4116,6 +4118,114 @@ describeIfEmulator(
         })
       );
     });
+
+    it('ingests the deployed Rainbyte envelope over HTTP and isolates the lead and notification', async () => {
+      const env = {
+        RAINBYTE_WORKSPACE_ID: WS_1,
+        YILLEE_CRM_API_KEY: 'test-api-key-only-for-emulator-123456',
+        YILLEE_CRM_WEBHOOK_SECRET: 'test-signing-secret-only-for-emulator-789',
+      };
+      const app = express();
+      app.use('/api', createInvitationApiRouter(adminDb, adminApp, undefined, env));
+      const server = http.createServer(app);
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v1/webhooks/rainbyte-inquiries';
+      const record = {
+        inquiryId: 'RB-261130-INQABC',
+        idempotencyKey: 'inq-abc-first-emulator-test',
+        createdAt: '2026-11-30T12:00:00.000Z',
+        source: 'service-finder',
+        contactName: '  Test Visitor  ',
+        contactEmail: '  VISITOR@example.test  ',
+        projectDescription: 'Test description for an isolated website inquiry.',
+        referenceProjectId: 'sample-project',
+        selectedServices: ['  Web Design  '],
+        workspaceId: WS_2,
+      };
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const send = (current = record, overrides: Record<string, string> = {}, rawBody?: string) => {
+        const body = rawBody ?? JSON.stringify({
+          event: 'rainbyte.project_inquiry.created', schemaVersion: '2026-11-v1', record: current,
+        }, null, 2);
+        return fetch(url, {
+          method: 'POST',
+          body,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + env.YILLEE_CRM_API_KEY,
+            'X-Rainbyte-Inquiry-Id': current.inquiryId,
+            'X-Idempotency-Key': current.idempotencyKey,
+            'X-Rainbyte-Timestamp': timestamp,
+            'X-Rainbyte-Signature': computeRainbyteWebhookSignature(env.YILLEE_CRM_WEBHOOK_SECRET, timestamp, body),
+            ...overrides,
+          },
+        });
+      };
+
+      try {
+        expect((await send(record, { Authorization: '' })).status).toBe(401);
+        expect((await send(record, { 'X-Idempotency-Key': 'tampered' })).status).toBe(400);
+        expect((await send(record, {}, ' '.repeat(64 * 1024 + 1))).status).toBe(413);
+        const responses = await Promise.all([send(), send()]);
+        expect(responses.map((response) => response.status)).toEqual([200, 200]);
+        const [first, second] = await Promise.all(responses.map((response) => response.json()));
+        expect(first.leadId).toBe(second.leadId);
+        expect([first.duplicate, second.duplicate].sort()).toEqual([false, true]);
+        const leadPath = 'workspaces/' + WS_1 + '/leads/' + first.leadId;
+        const notificationPath = 'workspaces/' + WS_1 + '/portal_notifications/notif_lead_' + first.leadId;
+        const studio = authedDb(UID_OWNER_1, 'owner1@rainbyte.studio');
+        const client = authedDb(UID_CLIENT_ADMIN, 'client-admin@example.test');
+        const otherStudio = authedDb(UID_OWNER_2, 'owner2@rainbyte.studio');
+        const lead = (await assertSucceeds(getDoc(doc(studio, leadPath)))).data();
+        expect(lead).toMatchObject({
+          workspaceId: WS_1, status: 'new', source: 'rainbyte_inquiry', contactName: 'Test Visitor', contactEmail: 'visitor@example.test',
+          projectBrief: record.projectDescription, selectedServices: ['Web Design'],
+          rawPayloadMetadata: { submittedAt: record.createdAt, sourcePage: 'service-finder', referenceProjectId: 'sample-project' },
+        });
+        expect((await assertSucceeds(getDoc(doc(studio, notificationPath)))).data()).toMatchObject({
+          eventType: 'website_inquiry_received', recipientScope: 'studio', relatedEntityId: first.leadId,
+        });
+        await assertFails(getDoc(doc(client, notificationPath)));
+        await assertFails(getDoc(doc(client, leadPath)));
+        await assertFails(getDoc(doc(otherStudio, notificationPath)));
+        await assertFails(getDoc(doc(otherStudio, leadPath)));
+        await assertSucceeds(getDocs(collection(studio, 'workspaces', WS_1, 'leads')));
+        await assertFails(getDocs(collection(client, 'workspaces', WS_1, 'leads')));
+        const studioLeadRef = doc(studio, leadPath);
+        await assertSucceeds(updateDoc(studioLeadRef, {
+          status: 'qualified', internalNotes: 'Qualified in the emulator', updatedAt: record.createdAt,
+        }));
+        const conversion = prepareLeadClientConversion({
+          lead: { ...lead, status: 'qualified' } as Parameters<typeof prepareLeadClientConversion>[0]['lead'],
+          mode: 'link_existing',
+          existingClientId: CLIENT_A,
+          existingClientName: 'Existing Test Client',
+          actorUid: UID_OWNER_1,
+          actorName: 'Test Owner',
+        });
+        expect(conversion.valid).toBe(true);
+        await assertSucceeds(updateDoc(studioLeadRef, conversion.leadUpdatePatch));
+        expect((await getDoc(studioLeadRef)).data()).toMatchObject({
+          status: 'converted', convertedClientId: CLIENT_A, inquiryId: record.inquiryId,
+        });
+        expect((await send()).status).toBe(200);
+
+        const leads = adminDb.collection('workspaces/' + WS_1 + '/leads');
+        const notifications = adminDb.collection('workspaces/' + WS_1 + '/portal_notifications');
+        expect((await leads.get()).size).toBe(1);
+        expect((await notifications.get()).size).toBe(1);
+        expect((await send({ ...record, projectDescription: 'Different inquiry with the same key.' })).status).toBe(409);
+
+        const next = await send({ ...record, idempotencyKey: 'inq-abc-second-emulator-test' });
+        expect(next.status).toBe(200);
+        expect((await next.json()).leadId).not.toBe(first.leadId);
+        expect((await leads.get()).size).toBe(2);
+        expect((await notifications.get()).size).toBe(2);
+        expect((await adminDb.collection('workspaces/' + WS_2 + '/leads').get()).empty).toBe(true);
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+      }
+    }, 20000);
   }
 );
 

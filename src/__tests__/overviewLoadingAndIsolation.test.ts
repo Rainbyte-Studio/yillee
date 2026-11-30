@@ -13,7 +13,7 @@ import {
 } from '../domain/overviewLoading';
 import {
   WebhookProcessingError,
-  resolveRainbyteWorkspaceId,
+  getRainbyteWorkspaceId,
 } from '../server/rainbyteInquiryWebhookService';
 
 describe('Overview Data-Loading Lifecycle & Leads Isolation Suite', () => {
@@ -101,30 +101,9 @@ describe('Overview Data-Loading Lifecycle & Leads Isolation Suite', () => {
     expect(classifiedNet.userMessage).toBe('Network unavailable');
   });
 
-  it('6. Fails closed when RAINBYTE_WORKSPACE_ID is unset and only unrelated workspaces exist (prevents cross-tenant routing)', async () => {
-    const unrelatedOnlyDb = {
-      collection: () => ({
-        where: () => ({
-          limit: () => ({
-            get: async () => ({ empty: true, docs: [] }),
-          }),
-        }),
-        limit: () => ({
-          get: async () => ({
-            empty: false,
-            docs: [{ id: 'ws_unrelated_customer_tenant', data: () => ({ name: 'Other Agency' }) }],
-          }),
-        }),
-      }),
-    };
-
-    await expect(
-      resolveRainbyteWorkspaceId(unrelatedOnlyDb as any, {})
-    ).rejects.toMatchObject({
-      name: 'WebhookProcessingError',
-      statusCode: 503,
-      code: 'WORKSPACE_NOT_CONFIGURED',
-    } satisfies Partial<WebhookProcessingError>);
+  it('6. Requires explicit Rainbyte workspace configuration', () => {
+    expect(() => getRainbyteWorkspaceId({})).toThrow(WebhookProcessingError);
+    expect(() => getRainbyteWorkspaceId({ RAINBYTE_WORKSPACE_ID: 'path/other' })).toThrow(WebhookProcessingError);
   });
 
   it('7. Verifies named Firestore database binding, per-doc support_request_internal subscription, lazy Leads isolation, and Vite HMR fix', () => {
