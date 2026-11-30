@@ -31,6 +31,7 @@ import {
 import { syncUserProfileIdentityOnServer } from './src/server/accountIdentityService.ts';
 import {
   processRainbyteInquiryWebhook,
+  validateRainbyteWebhookConfig,
   WebhookProcessingError,
 } from './src/server/rainbyteInquiryWebhookService.ts';
 import { createManualLeadOnServer } from './src/server/manualLeadService.ts';
@@ -288,14 +289,8 @@ export function createInvitationApiRouter(
   customEnv: NodeJS.ProcessEnv = process.env
 ) {
   const router = express.Router();
-  router.use(
-    express.json({
-      limit: '64kb',
-      verify: (req: Request, _res: Response, buf: Buffer) => {
-        (req as any).rawBody = buf.toString('utf8');
-      },
-    })
-  );
+  router.use(createRainbyteWebhookRouter(customDb, customEnv));
+  router.use(express.json({ limit: '64kb' }));
 
   // POST /api/portal/invitations/preview
   // Validates the raw token on the server and returns sanitized invitation metadata without exposing tokenHash.
@@ -899,51 +894,6 @@ export function createInvitationApiRouter(
     }
   });
 
-  // POST /api/v1/webhooks/rainbyte-inquiries & /api/webhooks/rainbyte-inquiries
-  // Authenticated receiving endpoint for incoming project inquiries from Rainbyte Studio.
-  const handleRainbyteInquiryWebhook = async (req: Request, res: Response) => {
-    let targetConfig: AppletFirebaseConfig = {
-      projectId: 'unknown',
-      firestoreDatabaseId: 'unknown',
-    };
-    try {
-      const adminCtx = customDb
-        ? {
-            db: customDb,
-            config: { projectId: 'demo-yillee-test', firestoreDatabaseId: '(default)' },
-          }
-        : getServerFirebaseAdmin();
-      targetConfig = adminCtx.config;
-
-      const rawBody = (req as any).rawBody ?? JSON.stringify(req.body ?? {});
-
-      const result = await processRainbyteInquiryWebhook({
-        db: adminCtx.db,
-        headers: req.headers as Record<string, string | string[] | undefined>,
-        rawBody,
-        body: req.body,
-        env: customEnv,
-        clientIp: req.ip,
-        userAgent: req.get('user-agent'),
-      });
-
-      res.status(200).json(result);
-    } catch (err: unknown) {
-      if (err instanceof WebhookProcessingError) {
-        res.status(err.statusCode).json({ error: err.message, code: err.code });
-        return;
-      }
-      const classified = classifyBackendFirestoreError(err, targetConfig);
-      res.status(classified.statusCode).json({
-        error: classified.error,
-        code: classified.code,
-      });
-    }
-  };
-
-  router.post('/v1/webhooks/rainbyte-inquiries', handleRainbyteInquiryWebhook);
-  router.post('/webhooks/rainbyte-inquiries', handleRainbyteInquiryWebhook);
-
   // POST /api/workspaces/leads/create
   // Authenticated Studio-only endpoint to create manual Leads while preserving `allow create: if false` in Firestore rules.
   router.post('/workspaces/leads/create', async (req: Request, res: Response) => {
@@ -994,57 +944,39 @@ export function createRainbyteWebhookRouter(
   customEnv: NodeJS.ProcessEnv = process.env
 ) {
   const router = express.Router();
-  router.use(
-    express.json({
-      limit: '64kb',
-      verify: (req: Request, _res: Response, buf: Buffer) => {
-        (req as any).rawBody = buf.toString('utf8');
-      },
-    })
-  );
+  const paths = ['/webhooks/rainbyte-inquiries', '/v1/webhooks/rainbyte-inquiries', '/v1/v1/webhooks/rainbyte-inquiries'];
+  const parseBody = express.raw({ limit: '64kb', type: 'application/json', inflate: false });
 
-  const handleWebhook = async (req: Request, res: Response) => {
-    let targetConfig: AppletFirebaseConfig = {
-      projectId: 'unknown',
-      firestoreDatabaseId: 'unknown',
-    };
+  router.post(paths, parseBody, async (req: Request, res: Response) => {
     try {
-      const adminCtx = customDb
-        ? {
-            db: customDb,
-            config: { projectId: 'demo-yillee-test', firestoreDatabaseId: '(default)' },
-          }
-        : getServerFirebaseAdmin();
-      targetConfig = adminCtx.config;
-
-      const rawBody = (req as any).rawBody ?? JSON.stringify(req.body ?? {});
-
+      if (!req.is('application/json') || !Buffer.isBuffer(req.body)) {
+        res.status(415).json({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+        return;
+      }
       const result = await processRainbyteInquiryWebhook({
-        db: adminCtx.db,
-        headers: req.headers as Record<string, string | string[] | undefined>,
-        rawBody,
-        body: req.body,
+        db: customDb ?? (() => getServerFirebaseAdmin().db),
+        headers: req.headers,
+        rawBody: req.body,
         env: customEnv,
-        clientIp: req.ip,
-        userAgent: req.get('user-agent'),
       });
-
       res.status(200).json(result);
     } catch (err: unknown) {
       if (err instanceof WebhookProcessingError) {
-        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        res.status(err.statusCode).json({ code: err.code, error: err.message });
         return;
       }
-      const classified = classifyBackendFirestoreError(err, targetConfig);
-      res.status(classified.statusCode).json({
-        error: classified.error,
-        code: classified.code,
-      });
+      console.error(JSON.stringify({ event: 'rainbyte_inquiry_ingestion_failed', code: 'STORAGE_UNAVAILABLE' }));
+      res.status(503).json({ code: 'STORAGE_UNAVAILABLE' });
     }
-  };
-
-  router.post('/webhooks/rainbyte-inquiries', handleWebhook);
-  router.post('/v1/webhooks/rainbyte-inquiries', handleWebhook);
+  }, (err: { status?: number }, _req: Request, res: Response, _next: express.NextFunction) => {
+    if (err.status === 413) {
+      res.status(413).json({ code: 'PAYLOAD_TOO_LARGE' });
+    } else if (err.status === 415) {
+      res.status(415).json({ code: 'UNSUPPORTED_MEDIA_TYPE' });
+    } else {
+      res.status(400).json({ code: 'INVALID_REQUEST_BODY' });
+    }
+  });
 
   return router;
 }
@@ -1054,7 +986,10 @@ async function startServer() {
   const httpServer = http.createServer(app);
   const PORT = 3000;
 
-  app.use('/api/v1', createRainbyteWebhookRouter());
+  const integrationEnv = ['RAINBYTE_WORKSPACE_ID', 'YILLEE_CRM_API_KEY', 'YILLEE_CRM_WEBHOOK_SECRET'];
+  if (integrationEnv.some((name) => process.env[name]?.trim())) {
+    validateRainbyteWebhookConfig(process.env);
+  }
   app.use('/api', createInvitationApiRouter());
 
   if (process.env.NODE_ENV !== 'production') {

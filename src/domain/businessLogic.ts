@@ -14708,7 +14708,7 @@ export function validateRainbyteInquiryPayload(
   payload: unknown,
   fallbackInquiryId?: string
 ): { valid: true; inquiry: ValidatedRainbyteInquiry } | { valid: false; error: string; code: string } {
-  if (!payload || typeof payload !== 'object') {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return { valid: false, error: 'Inquiry payload must be a JSON object.', code: 'INVALID_PAYLOAD' };
   }
 
@@ -14718,7 +14718,8 @@ export function validateRainbyteInquiryPayload(
   const inquiryId = rawInquiryId || `inq_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   // Name / Contact Name
-  const contactName = String(p.contactName || p.name || p.fullName || '').trim();
+  const rawName = p.contactName ?? p.name ?? p.fullName;
+  const contactName = typeof rawName === 'string' ? rawName.trim() : '';
   if (!contactName || contactName.length < 1 || contactName.length > 160) {
     return {
       valid: false,
@@ -14728,7 +14729,8 @@ export function validateRainbyteInquiryPayload(
   }
 
   // Email
-  const contactEmail = String(p.contactEmail || p.email || '').trim().toLowerCase();
+  const rawEmail = p.contactEmail ?? p.email;
+  const contactEmail = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!contactEmail || !emailRegex.test(contactEmail) || contactEmail.length > 254) {
     return {
@@ -14739,7 +14741,8 @@ export function validateRainbyteInquiryPayload(
   }
 
   // Project Brief / Message
-  const projectBrief = String(p.projectBrief || p.brief || p.message || p.description || '').trim();
+  const rawBrief = p.projectBrief ?? p.projectDescription ?? p.brief ?? p.message ?? p.description;
+  const projectBrief = typeof rawBrief === 'string' ? rawBrief.trim() : '';
   if (!projectBrief || projectBrief.length < 5 || projectBrief.length > 5000) {
     return {
       valid: false,
@@ -14765,13 +14768,13 @@ export function validateRainbyteInquiryPayload(
   let selectedServices: string[] = [];
   if (Array.isArray(rawServices)) {
     selectedServices = rawServices
-      .map((s) => String(s || '').trim())
+      .map((s) => typeof s === 'string' ? s.trim().slice(0, 100) : '')
       .filter(Boolean)
       .slice(0, 50);
   } else if (typeof rawServices === 'string' && rawServices.trim()) {
     selectedServices = rawServices
       .split(',')
-      .map((s) => s.trim())
+      .map((s) => s.trim().slice(0, 100))
       .filter(Boolean)
       .slice(0, 50);
   }
@@ -14788,7 +14791,7 @@ export function validateRainbyteInquiryPayload(
   const rawRef = p.portfolioReference ?? p.referenceUrl ?? p.websiteUrl;
   const portfolioReference = typeof rawRef === 'string' && rawRef.trim() ? rawRef.trim().slice(0, 500) : undefined;
 
-  const source = String(p.source || 'rainbyte_inquiry').slice(0, 64);
+  const source = typeof p.source === 'string' && p.source.trim() ? p.source.trim().slice(0, 64) : 'rainbyte_inquiry';
 
   return {
     valid: true,

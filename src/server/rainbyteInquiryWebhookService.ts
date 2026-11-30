@@ -35,10 +35,9 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
 export function computeRainbyteWebhookSignature(
   secret: string,
   timestamp: string | number,
-  rawBody: string
+  rawBody: string | Buffer
 ): string {
-  const payloadToSign = `${timestamp}.${rawBody}`;
-  return crypto.createHmac('sha256', secret).update(payloadToSign, 'utf8').digest('hex');
+  return crypto.createHmac('sha256', secret).update(String(timestamp) + '.').update(rawBody).digest('hex');
 }
 
 /**
@@ -58,63 +57,31 @@ export function getHeader(
   return '';
 }
 
-/**
- * Resolves the target studio workspace for incoming Rainbyte inquiries.
- * Prioritizes explicit environment variable, then looks up by slug or name in Firestore.
- */
-export async function resolveRainbyteWorkspaceId(
-  db: Firestore,
-  env: NodeJS.ProcessEnv = process.env
-): Promise<string> {
-  const explicitWsId = (env.RAINBYTE_WORKSPACE_ID || '').trim();
-  if (explicitWsId) {
-    return explicitWsId;
+const isExternalId = (value: string) => /^[a-zA-Z0-9_-]{1,100}$/.test(value);
+
+export function getRainbyteWorkspaceId(env: NodeJS.ProcessEnv): string {
+  const workspaceId = (env.RAINBYTE_WORKSPACE_ID || '').trim();
+  if (!isExternalId(workspaceId)) {
+    throw new WebhookProcessingError(503, 'WORKSPACE_NOT_CONFIGURED', 'Rainbyte workspace is not configured.');
   }
+  return workspaceId;
+}
 
-  try {
-    // 1. Try finding workspace with slug 'rainbyte-studio' or 'rainbyte'
-    const slugQuery1 = await db
-      .collection('workspaces')
-      .where('slug', 'in', ['rainbyte-studio', 'rainbyte'])
-      .limit(1)
-      .get();
-    if (!slugQuery1.empty) {
-      return slugQuery1.docs[0].id;
-    }
-
-    // 2. Try finding workspace with name 'Rainbyte Studio'
-    const nameQuery = await db
-      .collection('workspaces')
-      .where('name', '==', 'Rainbyte Studio')
-      .limit(1)
-      .get();
-    if (!nameQuery.empty) {
-      return nameQuery.docs[0].id;
-    }
-  } catch (err) {
-    throw new WebhookProcessingError(
-      503,
-      'WORKSPACE_LOOKUP_FAILED',
-      'Unable to verify authorized Rainbyte Studio workspace in Firestore.'
-    );
+export function validateRainbyteWebhookConfig(env: NodeJS.ProcessEnv): void {
+  getRainbyteWorkspaceId(env);
+  const apiKey = (env.YILLEE_CRM_API_KEY || '').trim();
+  const secret = (env.YILLEE_CRM_WEBHOOK_SECRET || '').trim();
+  if (apiKey.length < 32 || secret.length < 32 || timingSafeStringEqual(apiKey, secret)) {
+    throw new WebhookProcessingError(503, 'SERVICE_UNCONFIGURED', 'Rainbyte integration credentials are not configured correctly.');
   }
-
-  throw new WebhookProcessingError(
-    503,
-    'WORKSPACE_NOT_CONFIGURED',
-    'RAINBYTE_WORKSPACE_ID is not configured and no authorized Rainbyte Studio workspace was found.'
-  );
 }
 
 export interface ProcessWebhookParams {
-  db: Firestore;
+  db: Firestore | (() => Firestore);
   headers: Record<string, string | string[] | undefined>;
-  rawBody: string;
-  body?: unknown;
+  rawBody: string | Buffer;
   env?: NodeJS.ProcessEnv;
   nowMs?: number;
-  clientIp?: string;
-  userAgent?: string;
 }
 
 export interface ProcessWebhookResult {
@@ -134,7 +101,9 @@ export interface ProcessWebhookResult {
 export async function processRainbyteInquiryWebhook(
   params: ProcessWebhookParams
 ): Promise<ProcessWebhookResult> {
-  const { db, headers, rawBody, env = process.env, nowMs = Date.now() } = params;
+  const { db: database, headers, rawBody, env = process.env, nowMs = Date.now() } = params;
+
+  validateRainbyteWebhookConfig(env);
 
   // 1. Authenticate with Authorization: Bearer <API_KEY>
   const authHeader = getHeader(headers, 'authorization');
@@ -147,14 +116,6 @@ export async function processRainbyteInquiryWebhook(
   }
   const providedApiKey = authHeader.slice('Bearer '.length).trim();
   const configuredApiKey = (env.YILLEE_CRM_API_KEY || '').trim();
-
-  if (!configuredApiKey) {
-    throw new WebhookProcessingError(
-      503,
-      'SERVICE_UNCONFIGURED',
-      'Yillee CRM API key (YILLEE_CRM_API_KEY) is not configured on the server.'
-    );
-  }
 
   if (!timingSafeStringEqual(providedApiKey, configuredApiKey)) {
     throw new WebhookProcessingError(
@@ -180,7 +141,7 @@ export async function processRainbyteInquiryWebhook(
 
   // 3. Verify timestamp within 5-minute clock tolerance (300,000 ms)
   const parsedTimestamp = Number(timestampHeader);
-  if (!Number.isFinite(parsedTimestamp) || parsedTimestamp <= 0) {
+  if (!/^\d{1,13}$/.test(timestampHeader) || !Number.isSafeInteger(parsedTimestamp) || parsedTimestamp <= 0) {
     throw new WebhookProcessingError(
       400,
       'INVALID_TIMESTAMP',
@@ -202,13 +163,6 @@ export async function processRainbyteInquiryWebhook(
 
   // 4. Verify HMAC-SHA256 signature
   const configuredSecret = (env.YILLEE_CRM_WEBHOOK_SECRET || '').trim();
-  if (!configuredSecret) {
-    throw new WebhookProcessingError(
-      503,
-      'SERVICE_UNCONFIGURED',
-      'Yillee CRM webhook secret (YILLEE_CRM_WEBHOOK_SECRET) is not configured on the server.'
-    );
-  }
 
   const expectedSignature = computeRainbyteWebhookSignature(
     configuredSecret,
@@ -227,7 +181,7 @@ export async function processRainbyteInquiryWebhook(
   // 5. Parse and validate payload
   let parsedPayload: unknown;
   try {
-    parsedPayload = params.body ?? JSON.parse(rawBody || '{}');
+    parsedPayload = JSON.parse(typeof rawBody === 'string' ? rawBody : new TextDecoder('utf-8', { fatal: true }).decode(rawBody));
   } catch {
     throw new WebhookProcessingError(
       400,
@@ -236,55 +190,70 @@ export async function processRainbyteInquiryWebhook(
     );
   }
 
-  const validationResult = validateRainbyteInquiryPayload(parsedPayload, inquiryIdHeader);
+  const envelope = parsedPayload as Record<string, unknown> | null;
+  const isEnvelope = envelope !== null && typeof envelope === 'object' && 'record' in envelope;
+  if (isEnvelope && (envelope.event !== 'rainbyte.project_inquiry.created' || envelope.schemaVersion !== '2026-11-v1')) {
+    throw new WebhookProcessingError(400, 'UNSUPPORTED_INQUIRY_EVENT', 'Unsupported inquiry event or schema version.');
+  }
+  const record = (isEnvelope ? envelope.record : parsedPayload) as Record<string, unknown> | null;
+  const validationResult = validateRainbyteInquiryPayload(record);
   if (!validationResult.valid) {
-    throw new WebhookProcessingError(
-      400,
-      validationResult.code,
-      validationResult.error
-    );
+    throw new WebhookProcessingError(400, validationResult.code, validationResult.error);
   }
   const inquiry: ValidatedRainbyteInquiry = validationResult.inquiry;
+  // The inquiry identity must be inside the signed body. The second key is
+  // optional in legacy flat bodies and cannot override that identity.
+  if (!isExternalId(inquiryIdHeader) || !/^[a-zA-Z0-9_-]{1,128}$/.test(idempotencyKey) ||
+      (record?.inquiryId ?? record?.id) !== inquiryIdHeader ||
+      inquiry.inquiryId !== inquiryIdHeader ||
+      ((isEnvelope || record?.idempotencyKey !== undefined) && record?.idempotencyKey !== idempotencyKey)) {
+    throw new WebhookProcessingError(400, 'INVALID_INQUIRY_IDENTITY', 'Inquiry identifiers are invalid or inconsistent.');
+  }
 
-  // 6. Resolve target workspace on server (never accept from payload)
-  const workspaceId = await resolveRainbyteWorkspaceId(db, env);
-
-  // 7. Atomic Idempotency & Persistence
-  // Deterministic lead ID derived from inquiryId prevents parallel race conditions
-  const sanitizedInquiryId = inquiry.inquiryId.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const sanitizedIdempotencyKey = idempotencyKey.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const leadDocId = `lead_rb_${sanitizedInquiryId}`;
-  const idempotencyDocId = `idemp_${sanitizedIdempotencyKey}`;
-
-  const leadRef = db.collection('workspaces').doc(workspaceId).collection('leads').doc(leadDocId);
-  const idempotencyRef = db
-    .collection('workspaces')
-    .doc(workspaceId)
-    .collection('leads_idempotency')
-    .doc(idempotencyDocId);
-
+  const workspaceId = getRainbyteWorkspaceId(env);
+  const db = typeof database === 'function' ? database() : database;
+  const workspaceRef = db.collection('workspaces').doc(workspaceId);
+  // The website's short display ID can collide across different retry keys.
+  const leadDocId = isEnvelope
+    ? 'lead_rb_' + crypto.createHash('sha256').update(idempotencyKey).digest('hex')
+    : 'lead_rb_' + inquiry.inquiryId;
+  const leadRef = workspaceRef.collection('leads').doc(leadDocId);
+  const idempotencyRef = workspaceRef.collection('leads_idempotency').doc('idemp_' + idempotencyKey);
   const nowISO = new Date(nowMs).toISOString();
+  const submittedAt = typeof record?.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(record.createdAt)
+    && Number.isFinite(Date.parse(record.createdAt)) ? new Date(record.createdAt).toISOString() : undefined;
+  const referenceProjectId = typeof record?.referenceProjectId === 'string' && isExternalId(record.referenceProjectId)
+    ? record.referenceProjectId : undefined;
+  const { inquiryId, source, ...inquiryDetails } = inquiry;
+  const sourcePage = source !== 'rainbyte_inquiry' && isExternalId(source) ? source : undefined;
+  const projectOrigin = typeof record?.projectOrigin === 'string' && isExternalId(record.projectOrigin)
+    ? record.projectOrigin : undefined;
+  const desiredOutcomes = typeof record?.desiredOutcomes === 'string'
+    ? record.desiredOutcomes.trim().slice(0, 1000) : undefined;
+  const fingerprint = crypto.createHash('sha256')
+    .update(JSON.stringify({ inquiryDetails, sourcePage, projectOrigin, referenceProjectId, desiredOutcomes: desiredOutcomes || undefined }))
+    .digest('hex');
 
-  let isDuplicate = false;
-  let resolvedLeadId = leadDocId;
-
-  await db.runTransaction(async (transaction) => {
-    const [leadSnap, idempSnap] = await Promise.all([
+  const result = await db.runTransaction(async (transaction) => {
+    const [workspaceSnap, leadSnap, idempSnap] = await Promise.all([
+      transaction.get(workspaceRef),
       transaction.get(leadRef),
       transaction.get(idempotencyRef),
     ]);
 
-    if (leadSnap.exists) {
-      isDuplicate = true;
-      resolvedLeadId = leadSnap.id;
-      return;
+    // The configured workspace ID is the operator's explicit authorization.
+    if (!workspaceSnap.exists) {
+      throw new WebhookProcessingError(503, 'WORKSPACE_NOT_CONFIGURED', 'Configured Rainbyte workspace does not exist.');
     }
-
-    if (idempSnap.exists) {
-      isDuplicate = true;
-      const existingData = idempSnap.data();
-      resolvedLeadId = existingData?.leadId || leadDocId;
-      return;
+    const existingKey = idempSnap.data();
+    const existingLead = leadSnap.data();
+    const existingFingerprint = existingKey?.fingerprint ?? existingLead?.rawPayloadMetadata?.inquiryFingerprint;
+    if ((idempSnap.exists && (existingKey?.leadId !== leadDocId || (!isEnvelope && existingKey?.inquiryId !== inquiryId))) ||
+        (existingFingerprint && existingFingerprint !== fingerprint)) {
+      throw new WebhookProcessingError(409, 'INQUIRY_CONFLICT', 'An inquiry identifier has already been used.');
+    }
+    if (leadSnap.exists || idempSnap.exists) {
+      return { duplicate: true, inquiryId: existingKey?.inquiryId ?? existingLead?.inquiryId ?? inquiryId };
     }
 
     // Create the Lead record
@@ -294,22 +263,27 @@ export async function processRainbyteInquiryWebhook(
       inquiryId: inquiry.inquiryId,
       idempotencyKey,
       status: 'new',
-      source: inquiry.source || 'rainbyte_inquiry',
+      source: 'rainbyte_inquiry',
       contactName: inquiry.contactName,
       contactEmail: inquiry.contactEmail,
-      contactPhone: inquiry.contactPhone,
-      companyName: inquiry.companyName,
-      projectTitle: inquiry.projectTitle,
+      ...(inquiry.contactPhone && { contactPhone: inquiry.contactPhone }),
+      ...(inquiry.companyName && { companyName: inquiry.companyName }),
+      ...(inquiry.projectTitle && { projectTitle: inquiry.projectTitle }),
       projectBrief: inquiry.projectBrief,
       selectedServices: inquiry.selectedServices,
-      budgetRange: inquiry.budgetRange,
-      targetTimeline: inquiry.targetTimeline,
-      portfolioReference: inquiry.portfolioReference,
+      ...(inquiry.budgetRange && { budgetRange: inquiry.budgetRange }),
+      ...(inquiry.targetTimeline && { targetTimeline: inquiry.targetTimeline }),
+      ...(inquiry.portfolioReference && { portfolioReference: inquiry.portfolioReference }),
       internalNotes: '',
       isDemo: false,
       rawPayloadMetadata: {
         receivedAt: nowISO,
-        userAgent: params.userAgent?.slice(0, 200),
+        ...(submittedAt && { submittedAt }),
+        ...(sourcePage && { sourcePage }),
+        ...(projectOrigin && { projectOrigin }),
+        ...(referenceProjectId && { referenceProjectId }),
+        ...(desiredOutcomes && { desiredOutcomes }),
+        inquiryFingerprint: fingerprint,
       },
       createdAt: nowISO,
       updatedAt: nowISO,
@@ -322,6 +296,7 @@ export async function processRainbyteInquiryWebhook(
       idempotencyKey,
       inquiryId: inquiry.inquiryId,
       leadId: leadDocId,
+      fingerprint,
       workspaceId,
       createdAt: nowISO,
     });
@@ -345,13 +320,14 @@ export async function processRainbyteInquiryWebhook(
       actionType: 'lead_review',
       actionLabel: 'Review Lead',
       actionStatus: 'open',
-      dedupeKey: `lead_created_${inquiry.inquiryId}`,
-      eventType: 'support_request_created',
-      title: `New Inquiry: ${inquiry.companyName || inquiry.contactName}`,
-      summary: `Inquiry received for ${inquiry.selectedServices.join(', ') || 'digital services'}.`,
-      message: inquiry.projectBrief.slice(0, 280),
+      dedupeKey: 'lead_created_' + leadDocId,
+      eventType: 'website_inquiry_received',
+      title: 'New Website Inquiry',
+      summary: 'A project inquiry is ready for review.',
+      message: 'A new project inquiry was received from Rainbyte Studio.',
       entityType: 'workspace',
       entityId: workspaceId,
+      relatedEntityId: leadDocId,
       actionUrl: `/#leads`,
       readByUids: [],
       createdBy: 'system',
@@ -360,20 +336,18 @@ export async function processRainbyteInquiryWebhook(
     };
 
     transaction.set(notifRef, notificationRecord);
+    return { duplicate: false, inquiryId };
   });
 
-  // Safe logging without PII
-  console.log(
-    `[Rainbyte Inquiry Webhook] Processed inquiry: inquiryId=${inquiry.inquiryId}, workspace=${workspaceId}, duplicate=${isDuplicate}`
-  );
+  console.info(JSON.stringify({ event: 'rainbyte_inquiry_ingested', duplicate: result.duplicate }));
 
   return {
     success: true,
-    leadId: resolvedLeadId,
-    inquiryId: inquiry.inquiryId,
+    leadId: leadDocId,
+    inquiryId: result.inquiryId,
     workspaceId,
-    duplicate: isDuplicate,
-    message: isDuplicate
+    duplicate: result.duplicate,
+    message: result.duplicate
       ? 'Inquiry already received and recorded (idempotent duplicate).'
       : 'Inquiry successfully processed and lead created.',
   };

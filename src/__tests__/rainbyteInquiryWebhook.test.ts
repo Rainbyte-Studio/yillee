@@ -1,5 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import express, { type Request, type Response } from 'express';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
+import { createRainbyteWebhookRouter } from '../../server';
 import {
   computeRainbyteWebhookSignature,
   processRainbyteInquiryWebhook,
@@ -184,10 +186,10 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
       db: mockDb as any,
       headers,
       rawBody,
-      body: validPayload,
+
       env: testEnv,
       nowMs,
-      userAgent: 'Rainbyte-Studio-Webhook-Worker/1.0',
+
     });
 
     expect(result.success).toBe(true);
@@ -364,7 +366,7 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
       db: mockDb as any,
       headers,
       rawBody,
-      body: validPayload,
+
       env: testEnv,
       nowMs,
     });
@@ -376,7 +378,7 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
       db: mockDb as any,
       headers,
       rawBody,
-      body: validPayload,
+
       env: testEnv,
       nowMs: nowMs + 1000,
     });
@@ -441,7 +443,7 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
           'x-rainbyte-inquiry-id': 'inq_008',
         },
         rawBody,
-        body: invalidPayload,
+
         env: testEnv,
       });
       expect.unreachable('Should have thrown 400 error');
@@ -472,7 +474,7 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
         'x-rainbyte-inquiry-id': spoofedPayload.inquiryId,
       },
       rawBody,
-      body: spoofedPayload,
+
       env: testEnv,
     });
 
@@ -535,4 +537,44 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
     expect(timingSafeStringEqual('', '')).toBe(true);
     expect(timingSafeStringEqual(undefined as any, 'token')).toBe(false);
   });
+  it('returns a retryable response for an unavailable store and succeeds with the same signed inquiry on retry', async () => {
+    const transact = mockDb.runTransaction.bind(mockDb);
+    let failAttempt = true;
+    mockDb.runTransaction = async (fn) => {
+      if (failAttempt) throw new Error('Synthetic unavailable storage');
+      return transact(fn);
+    };
+    const app = express();
+    app.use('/api', createRainbyteWebhookRouter(mockDb as any, testEnv));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/webhooks/rainbyte-inquiries';
+    const body = JSON.stringify(validPayload);
+    const timestamp = String(Date.now());
+    const send = () => fetch(url, {
+      method: 'POST',
+      body,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + TEST_API_KEY,
+        'X-Rainbyte-Inquiry-Id': validPayload.inquiryId,
+        'X-Idempotency-Key': 'retry-test-key',
+        'X-Rainbyte-Timestamp': timestamp,
+        'X-Rainbyte-Signature': computeRainbyteWebhookSignature(TEST_SECRET, timestamp, body),
+      },
+    });
+    try {
+      const failure = await send();
+      expect(failure.status).toBe(503);
+      expect(await failure.json()).toEqual({ code: 'STORAGE_UNAVAILABLE' });
+      expect(mockDb.store.size).toBe(1);
+      failAttempt = false;
+      const success = await send();
+      expect(success.status).toBe(200);
+      expect(await success.json()).toMatchObject({ success: true, duplicate: false });
+    } finally {
+      await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+    }
+  });
+
 });
