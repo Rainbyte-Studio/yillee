@@ -13,13 +13,74 @@ import {
   isValidFirestoreId,
   type VerifiedCallerIdentity,
 } from './invitationRedemptionService.ts';
+import { isPlatformOperatorAuthorized, type VerifiedOperatorIdentity } from './studioInvitationService.ts';
 
 const VALID_CURRENCIES: CurrencyCode[] = ['EUR', 'USD', 'GBP'];
 const VALID_DATE_FORMATS: DateFormatPreference[] = ['DD/MM/YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY'];
 
+/**
+ * Maximum number of studio workspaces a single account may own through
+ * self-service creation. Platform operators are not limited.
+ */
+export const MAX_OWNED_WORKSPACES = 5;
+
+export type WorkspaceCreationEligibilityReason =
+  | 'platform_operator'
+  | 'existing_owner'
+  | 'invitation_required'
+  | 'owner_limit_reached'
+  | 'email_not_verified'
+  | 'unauthenticated';
+
+export interface WorkspaceCreationEligibility {
+  eligible: boolean;
+  reason: WorkspaceCreationEligibilityReason;
+  ownedWorkspaceCount: number;
+  maxOwnedWorkspaces: number;
+}
+
+/**
+ * Public studio self-service signup is closed. A new studio workspace can be
+ * created only by:
+ * - a platform operator (`PLATFORM_OPERATOR_UIDS` allowlist or `platformOperator` claim), or
+ * - an account that already owns at least one workspace, up to MAX_OWNED_WORKSPACES.
+ * Everyone else must redeem a studio invitation (which provisions its own workspace).
+ */
+export async function resolveWorkspaceCreationEligibility(params: {
+  db: Firestore;
+  caller: (VerifiedCallerIdentity & { platformOperatorClaim?: boolean }) | null | undefined;
+  env?: NodeJS.ProcessEnv;
+}): Promise<WorkspaceCreationEligibility> {
+  const { db, caller, env = process.env } = params;
+  const base = { ownedWorkspaceCount: 0, maxOwnedWorkspaces: MAX_OWNED_WORKSPACES };
+  if (!caller || !isValidFirestoreId(caller.uid)) {
+    return { ...base, eligible: false, reason: 'unauthenticated' };
+  }
+  if (!caller.emailVerified) {
+    return { ...base, eligible: false, reason: 'email_not_verified' };
+  }
+  if (isPlatformOperatorAuthorized(caller as VerifiedOperatorIdentity, env).authorized) {
+    return { ...base, eligible: true, reason: 'platform_operator' };
+  }
+  const ownedSnap = await db
+    .collection('workspaces')
+    .where('ownerId', '==', caller.uid)
+    .limit(MAX_OWNED_WORKSPACES + 1)
+    .get();
+  const ownedWorkspaceCount = ownedSnap.size;
+  if (ownedWorkspaceCount === 0) {
+    return { ...base, eligible: false, reason: 'invitation_required' };
+  }
+  if (ownedWorkspaceCount >= MAX_OWNED_WORKSPACES) {
+    return { ...base, ownedWorkspaceCount, eligible: false, reason: 'owner_limit_reached' };
+  }
+  return { ...base, ownedWorkspaceCount, eligible: true, reason: 'existing_owner' };
+}
+
 export interface CreateWorkspaceParams {
   db: Firestore;
-  caller: VerifiedCallerIdentity | null | undefined;
+  caller: (VerifiedCallerIdentity & { platformOperatorClaim?: boolean }) | null | undefined;
+  env?: NodeJS.ProcessEnv;
   workspaceName: string;
   defaultCurrency?: CurrencyCode;
   timezone?: string;
@@ -83,6 +144,7 @@ export async function createWorkspaceOnServer(params: CreateWorkspaceParams): Pr
     dateFormat = 'DD/MM/YYYY',
     clientRequestId,
     serverNowMs = Date.now(),
+    env = process.env,
   } = params;
 
   if (!caller || !isValidFirestoreId(caller.uid) || !caller.email?.trim()) {
@@ -144,6 +206,29 @@ export async function createWorkspaceOnServer(params: CreateWorkspaceParams): Pr
     : `ws_${crypto.randomBytes(10).toString('hex')}`;
 
   const membershipIndexId = `${caller.uid}_${workspaceId}`.slice(0, 128);
+
+  // Eligibility gate (closed self-service signup). An idempotent retry of a
+  // workspace this caller already created is always allowed to return it.
+  const existingWsSnap = await db.collection('workspaces').doc(workspaceId).get();
+  const isIdempotentRetry =
+    existingWsSnap.exists && (existingWsSnap.data() as Workspace | undefined)?.ownerId === caller.uid;
+  if (!isIdempotentRetry) {
+    const eligibility = await resolveWorkspaceCreationEligibility({ db, caller, env });
+    if (!eligibility.eligible) {
+      if (eligibility.reason === 'owner_limit_reached') {
+        throw new InvitationRedemptionError(
+          403,
+          'WORKSPACE_LIMIT_REACHED',
+          `You already own the maximum of ${MAX_OWNED_WORKSPACES} workspaces.`
+        );
+      }
+      throw new InvitationRedemptionError(
+        403,
+        'STUDIO_INVITATION_REQUIRED',
+        'Studio sign-up is invitation-only during early access. Use your studio invitation link or request early access.'
+      );
+    }
+  }
 
   return db.runTransaction(async (tx) => {
     const wsRef = db.collection('workspaces').doc(workspaceId);

@@ -387,6 +387,36 @@ export async function syncUserProfileIdentity(params: {
   }
 }
 
+export interface WorkspaceCreationEligibilityResult {
+  eligible: boolean;
+  reason:
+    | 'platform_operator'
+    | 'existing_owner'
+    | 'invitation_required'
+    | 'owner_limit_reached'
+    | 'email_not_verified'
+    | 'unauthenticated';
+  ownedWorkspaceCount: number;
+  maxOwnedWorkspaces: number;
+}
+
+/**
+ * Asks the backend whether the signed-in user may create a studio workspace.
+ * Public self-service signup is closed; the server is the source of truth.
+ */
+export async function fetchWorkspaceCreationEligibility(user: User): Promise<WorkspaceCreationEligibilityResult> {
+  const idToken = await user.getIdToken();
+  const response = await fetch('/api/workspaces/creation-eligibility', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${idToken}` },
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || typeof payload?.eligible !== 'boolean') {
+    throw new Error(payload?.error || 'Could not check workspace eligibility.');
+  }
+  return payload as WorkspaceCreationEligibilityResult;
+}
+
 export async function createWorkspaceViaBackend(params: {
   user: User;
   name: string;
@@ -4551,6 +4581,31 @@ export async function createExpenseFromScheduleRecord(params: {
 // ============================================================================
 // CLIENT PORTAL, CLIENT ACCOUNTS & SUPPORT REQUESTS REPOSITORY
 // ============================================================================
+
+/**
+ * Registers the signed-in client portal user as the active viewer of a workspace's
+ * portal (`workspaces/{ws}/portal_viewers/{uid}`). Firestore rules accept the write
+ * only when the user holds an active client membership for `clientId`, and every
+ * portal_config read re-checks that membership, so revocation takes effect at once.
+ */
+export async function registerPortalViewerRecord(params: {
+  userId: string;
+  workspaceId: string;
+  clientId: string;
+}): Promise<void> {
+  const { userId, workspaceId, clientId } = params;
+  const path = `workspaces/${workspaceId}/portal_viewers/${userId}`;
+  try {
+    await setDoc(doc(db, 'workspaces', workspaceId, 'portal_viewers', userId), {
+      userId,
+      workspaceId,
+      clientId,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
 
 export async function fetchWorkspacePortalConfigRecord(
   workspaceId: string
