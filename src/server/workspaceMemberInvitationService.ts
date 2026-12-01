@@ -8,6 +8,7 @@ import type {
   WorkspaceMemberInvitation,
   WorkspaceRole,
 } from '../types/domain.ts';
+import { resolveServerCanonicalAppOrigin } from './studioInvitationService.ts';
 import {
   buildWorkspaceMemberInvitationUrl,
   isValidEmail,
@@ -292,9 +293,8 @@ export async function createWorkspaceMemberInvitationOnServer(params: {
     await batch.commit();
   }
 
-  const resolvedOrigin = sanitizeSharedApplicationOrigin(
-    appOrigin || process.env.APP_URL || process.env.VITE_APP_URL || ''
-  );
+  const resolvedOrigin =
+    sanitizeSharedApplicationOrigin(appOrigin || '') || resolveServerCanonicalAppOrigin(process.env);
   const invitationUrl = buildWorkspaceMemberInvitationUrl(
     resolvedOrigin,
     cleanWorkspaceId,
@@ -449,9 +449,8 @@ export async function rotateWorkspaceMemberInvitationOnServer(params: {
   batch.set(db.doc(`workspaces/${cleanWorkspaceId}/activities/${activityId}`), activityRecord);
   await batch.commit();
 
-  const resolvedOrigin = sanitizeSharedApplicationOrigin(
-    appOrigin || process.env.APP_URL || process.env.VITE_APP_URL || ''
-  );
+  const resolvedOrigin =
+    sanitizeSharedApplicationOrigin(appOrigin || '') || resolveServerCanonicalAppOrigin(process.env);
   const invitationUrl = buildWorkspaceMemberInvitationUrl(
     resolvedOrigin,
     cleanWorkspaceId,

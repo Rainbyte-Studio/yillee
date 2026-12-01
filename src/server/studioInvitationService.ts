@@ -86,17 +86,33 @@ export function isPlatformOperatorAuthorized(
 }
 
 /**
- * Resolves the canonical application origin for studio invitations on the server
- * from explicit application configuration (`APP_URL` or `OFFICIAL_APP_URL`),
- * never from unvalidated HTTP `Host` or `X-Forwarded-Host` request headers
- * and never from AI Studio `ais-dev-*` / `ais-pre-*` preview URLs.
+ * Resolves the canonical application origin for server-generated invitation links
+ * from explicit configuration, never from unvalidated `Host` / `X-Forwarded-Host`
+ * headers and never from AI Studio `ais-dev-*` / `ais-pre-*` preview URLs.
+ *
+ * Order: `PUBLIC_APP_URL` → `APP_URL` (ignored when it is an auto-assigned
+ * `*.run.app` service URL, which AI Studio injects on publish) → OFFICIAL_APP_URL.
+ * Links on the run.app host would bypass the official domain (and its OAuth
+ * authorized-domain configuration).
  */
 export function resolveServerCanonicalAppOrigin(env: NodeJS.ProcessEnv = process.env): string {
+  const publicAppUrl = sanitizeSharedApplicationOrigin(env.PUBLIC_APP_URL || '');
+  if (publicAppUrl) {
+    return publicAppUrl;
+  }
   const configuredAppUrl = sanitizeSharedApplicationOrigin(env.APP_URL || '');
-  if (configuredAppUrl) {
+  if (configuredAppUrl && !isAutoAssignedRunAppOrigin(configuredAppUrl)) {
     return configuredAppUrl;
   }
   return OFFICIAL_APP_URL;
+}
+
+export function isAutoAssignedRunAppOrigin(origin: string): boolean {
+  try {
+    return new URL(origin).hostname.toLowerCase().endsWith('.run.app');
+  } catch {
+    return false;
+  }
 }
 
 export function computeDeterministicStudioWorkspaceId(invitationId: string): string {

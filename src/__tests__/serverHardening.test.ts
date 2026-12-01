@@ -158,3 +158,23 @@ describe('normalizeStudioSignupMode', () => {
     expect(normalizeStudioSignupMode(undefined)).toBeNull();
   });
 });
+
+describe('resolveServerCanonicalAppOrigin', () => {
+  it('prefers PUBLIC_APP_URL, ignores auto-assigned run.app APP_URL, and falls back to the official domain', async () => {
+    const { resolveServerCanonicalAppOrigin, isAutoAssignedRunAppOrigin } = await import('../server/studioInvitationService');
+    expect(resolveServerCanonicalAppOrigin({})).toBe('https://app.yillee.com');
+    expect(resolveServerCanonicalAppOrigin({ APP_URL: 'https://yillee-863803713738.us-west1.run.app' })).toBe(
+      'https://app.yillee.com'
+    );
+    expect(resolveServerCanonicalAppOrigin({ APP_URL: 'https://staging.yillee.com/' })).toBe('https://staging.yillee.com');
+    expect(
+      resolveServerCanonicalAppOrigin({
+        PUBLIC_APP_URL: 'https://app.example.com',
+        APP_URL: 'https://staging.yillee.com',
+      })
+    ).toBe('https://app.example.com');
+    expect(resolveServerCanonicalAppOrigin({ APP_URL: 'not a url' })).toBe('https://app.yillee.com');
+    expect(isAutoAssignedRunAppOrigin('https://x-123.us-west1.run.app')).toBe(true);
+    expect(isAutoAssignedRunAppOrigin('https://app.yillee.com')).toBe(false);
+  });
+});
