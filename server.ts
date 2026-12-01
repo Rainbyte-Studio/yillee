@@ -20,7 +20,10 @@ import {
   type VerifiedOperatorIdentity,
 } from './src/server/studioInvitationService.ts';
 import { decideChangeRequestProposalOnServer } from './src/server/changeRequestService.ts';
-import { createWorkspaceOnServer } from './src/server/workspaceProvisioningService.ts';
+import {
+  createWorkspaceOnServer,
+  resolveWorkspaceCreationEligibility,
+} from './src/server/workspaceProvisioningService.ts';
 import {
   createWorkspaceMemberInvitationOnServer,
   previewWorkspaceMemberInvitationOnServer,
@@ -277,7 +280,7 @@ export async function verifyBearerTokenIdentity(
     throw new InvitationRedemptionError(
       401,
       'MISSING_AUTH_TOKEN',
-      'Authentication token is required to accept an invitation.'
+      'Please sign in to continue.'
     );
   }
 
@@ -629,6 +632,36 @@ export function createInvitationApiRouter(
         error: classified.error,
         code: classified.code,
       });
+    }
+  });
+
+  // GET /api/workspaces/creation-eligibility
+  // Tells the signed-in caller whether they may create a studio workspace (closed self-service signup).
+  router.get('/workspaces/creation-eligibility', async (req: Request, res: Response) => {
+    let targetConfig: AppletFirebaseConfig = {
+      projectId: 'unknown',
+      firestoreDatabaseId: 'unknown',
+    };
+    try {
+      const adminCtx =
+        customDb && (customApp || customVerifyIdToken)
+          ? {
+              db: customDb,
+              app: customApp,
+              config: { projectId: 'demo-yillee-test', firestoreDatabaseId: '(default)' },
+            }
+          : getServerFirebaseAdmin();
+      targetConfig = adminCtx.config;
+      const caller = await verifyBearerTokenIdentity(req, adminCtx.app, customVerifyIdToken);
+      const eligibility = await resolveWorkspaceCreationEligibility({ db: adminCtx.db, caller });
+      res.status(200).json(eligibility);
+    } catch (err: unknown) {
+      if (err instanceof InvitationRedemptionError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      const classified = classifyBackendFirestoreError(err, targetConfig, 'Workspace creation eligibility');
+      res.status(classified.statusCode).json({ error: classified.error, code: classified.code });
     }
   });
 

@@ -40,6 +40,7 @@ import {
   updateLeadInternalNotesRecord,
   convertLeadToClientRecord,
   deleteLeadRecord,
+  registerPortalViewerRecord,
 } from '../services/workspaceRepository';
 import {
   AccountProviderStatus,
@@ -1294,20 +1295,27 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const unsubs: (() => void)[] = [];
     setClientPortalDataLoading(true);
 
-    // 1. Portal Config
-    unsubs.push(
-      onSnapshot(
-        doc(db, 'workspaces', wsId, 'portal_config', 'settings'),
-        (snap) => {
-          if (snap.exists()) {
-            setPortalConfig(snap.data() as WorkspacePortalConfig);
-          } else {
-            setPortalConfig(null);
-          }
-        },
-        (err) => console.warn('portal_config sub error:', err)
-      )
-    );
+    // 1. Portal Config — the user first registers as this workspace's active portal
+    // viewer; Firestore rules verify the live client membership before allowing the read.
+    let portalConfigCancelled = false;
+    registerPortalViewerRecord({ userId: user.uid, workspaceId: wsId, clientId })
+      .catch((err) => console.warn('portal viewer registration failed:', err))
+      .finally(() => {
+        if (portalConfigCancelled) return;
+        unsubs.push(
+          onSnapshot(
+            doc(db, 'workspaces', wsId, 'portal_config', 'settings'),
+            (snap) => {
+              if (snap.exists()) {
+                setPortalConfig(snap.data() as WorkspacePortalConfig);
+              } else {
+                setPortalConfig(null);
+              }
+            },
+            (err) => console.warn('portal_config sub error:', err)
+          )
+        );
+      });
 
     // 2. Client Profile
     unsubs.push(
@@ -1431,6 +1439,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setClientPortalDataLoading(false);
 
     return () => {
+      portalConfigCancelled = true;
       unsubs.forEach((u) => u());
     };
   }, [user, activeSurface, activeClientMembership]);

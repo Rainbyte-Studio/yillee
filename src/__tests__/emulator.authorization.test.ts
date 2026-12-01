@@ -48,7 +48,12 @@ import {
   redeemStudioInvitationOnServer,
 } from '../server/studioInvitationService';
 import { decideChangeRequestProposalOnServer } from '../server/changeRequestService';
-import { createWorkspaceOnServer } from '../server/workspaceProvisioningService';
+import {
+  MAX_OWNED_WORKSPACES,
+  computeDeterministicWorkspaceId,
+  createWorkspaceOnServer,
+  resolveWorkspaceCreationEligibility,
+} from '../server/workspaceProvisioningService';
 import {
   createWorkspaceMemberInvitationOnServer,
   previewWorkspaceMemberInvitationOnServer,
@@ -2716,15 +2721,41 @@ describeIfEmulator(
         })
       );
 
-      // 5. User creates their workspace through the authorized backend operation
+      // 5a. Closed self-service signup: a verified user with no owned workspace and no
+      // operator authority is rejected and must redeem a studio invitation instead.
+      await expect(
+        createWorkspaceOnServer({
+          db: adminDb,
+          env: {},
+          caller: {
+            uid: UID_NEW_PUBLIC,
+            email: EMAIL_NEW_PUBLIC,
+            emailVerified: true,
+          },
+          workspaceName: 'Self Service Attempt',
+          clientRequestId: 'req_self_service_attempt',
+        })
+      ).rejects.toMatchObject({ code: 'STUDIO_INVITATION_REQUIRED', statusCode: 403 });
+      expect((await adminDb.doc(`workspaces/${computeDeterministicWorkspaceId(UID_NEW_PUBLIC, 'req_self_service_attempt')}`).get()).exists).toBe(false);
+      await expect(
+        resolveWorkspaceCreationEligibility({
+          db: adminDb,
+          env: {},
+          caller: { uid: UID_NEW_PUBLIC, email: EMAIL_NEW_PUBLIC, emailVerified: true },
+        })
+      ).resolves.toMatchObject({ eligible: false, reason: 'invitation_required' });
+
+      // 5b. An authorized platform operator creates the workspace through the backend operation
       const clientReqId = 'req_idempotent_test_001';
       const creationResult = await createWorkspaceOnServer({
         db: adminDb,
+        env: {},
         caller: {
           uid: UID_NEW_PUBLIC,
           email: EMAIL_NEW_PUBLIC,
           emailVerified: true,
           displayName: 'New Public Studio Creator',
+          platformOperatorClaim: true,
         },
         workspaceName: 'Acme Design Agency',
         defaultCurrency: 'USD',
@@ -2764,6 +2795,65 @@ describeIfEmulator(
       });
       expect(duplicateResult.alreadyCreated).toBe(true);
       expect(duplicateResult.workspace.id).toBe(createdWsId);
+    });
+
+    it('22b. Workspace creation eligibility: existing owners may add workspaces up to the limit, idempotent retries still return, operators are unlimited', async () => {
+      const UID_MULTI = 'uid_multi_owner_1';
+      const EMAIL_MULTI = 'multi@example.com';
+      const caller = { uid: UID_MULTI, email: EMAIL_MULTI, emailVerified: true };
+
+      // Existing owner of WS_1 may create an additional workspace.
+      await expect(
+        resolveWorkspaceCreationEligibility({
+          db: adminDb,
+          env: {},
+          caller: { uid: UID_OWNER_1, email: 'owner1@rainbyte.studio', emailVerified: true },
+        })
+      ).resolves.toMatchObject({ eligible: true, reason: 'existing_owner' });
+
+      // Seed MAX_OWNED_WORKSPACES - 1 owned workspaces, then create the last allowed one.
+      for (let i = 0; i < MAX_OWNED_WORKSPACES - 1; i++) {
+        await adminDb.doc(`workspaces/ws_multi_seed_${i}`).set({ id: `ws_multi_seed_${i}`, ownerId: UID_MULTI, name: `Seed ${i}` });
+      }
+      const last = await createWorkspaceOnServer({
+        db: adminDb,
+        env: {},
+        caller,
+        workspaceName: 'Last Allowed Studio',
+        clientRequestId: 'req_multi_last',
+      });
+      expect(last.alreadyCreated).toBe(false);
+
+      // At the limit: a new workspace is refused...
+      await expect(
+        createWorkspaceOnServer({ db: adminDb, env: {}, caller, workspaceName: 'One Too Many', clientRequestId: 'req_multi_extra' })
+      ).rejects.toMatchObject({ code: 'WORKSPACE_LIMIT_REACHED', statusCode: 403 });
+      await expect(resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller })).resolves.toMatchObject({
+        eligible: false,
+        reason: 'owner_limit_reached',
+        ownedWorkspaceCount: MAX_OWNED_WORKSPACES,
+      });
+
+      // ...but an idempotent retry of the already-created workspace still succeeds.
+      const retry = await createWorkspaceOnServer({
+        db: adminDb,
+        env: {},
+        caller,
+        workspaceName: 'Last Allowed Studio',
+        clientRequestId: 'req_multi_last',
+      });
+      expect(retry.alreadyCreated).toBe(true);
+      expect(retry.workspace.id).toBe(last.workspace.id);
+
+      // Operators listed in PLATFORM_OPERATOR_UIDS are not limited.
+      await expect(
+        resolveWorkspaceCreationEligibility({ db: adminDb, env: { PLATFORM_OPERATOR_UIDS: UID_MULTI }, caller })
+      ).resolves.toMatchObject({ eligible: true, reason: 'platform_operator' });
+
+      // Unverified callers are never eligible.
+      await expect(
+        resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: { ...caller, emailVerified: false } })
+      ).resolves.toMatchObject({ eligible: false, reason: 'email_not_verified' });
     });
 
     it('23. Notification Center v1.0: Enforces recipient-only read/update isolation, cross-workspace isolation, Client Portal role boundaries, immutable fields, and membership revocation', async () => {
@@ -3772,6 +3862,63 @@ describeIfEmulator(
       expect(serverSyncResult.email).toBe('server-verified-owner1@rainbyte.studio');
       expect(serverSyncResult.emailChanged).toBe(true);
       expect(serverSyncResult.profile.notificationPreferences).toEqual(initialPrefs);
+    });
+
+    it('27b. Portal config isolation: only workspace members and active client portal viewers may read portal_config; viewer pointers are self-only and membership-checked', async () => {
+      const owner2Db = authedDb(UID_OWNER_2, 'owner2@rainbyte.studio', true);
+      const member1Db = authedDb(UID_MEMBER_1, 'member1@rainbyte.studio', true);
+      const clientAdminDb = authedDb(UID_CLIENT_ADMIN, 'admin@kallisto.gr', true);
+      const clientOtherDb = authedDb(UID_CLIENT_OTHER, 'admin@other.gr', true);
+      const strangerDb = authedDb('uid_random_verified_stranger', 'stranger@example.com', true);
+      const cfgPath = `workspaces/${WS_1}/portal_config/settings`;
+      const viewerPath = (uid: string) => `workspaces/${WS_1}/portal_viewers/${uid}`;
+      const nowISO = '2026-12-01T12:00:00.000Z';
+
+      // Studio members keep access; verified strangers and other workspaces' owners are denied.
+      await assertSucceeds(getDoc(doc(member1Db, cfgPath)));
+      await assertFails(getDoc(doc(strangerDb, cfgPath)));
+      await assertFails(getDoc(doc(owner2Db, cfgPath)));
+
+      // An active client user without a viewer pointer cannot read yet.
+      await assertFails(getDoc(doc(clientAdminDb, cfgPath)));
+
+      // Self-registration for their own active client membership succeeds and unlocks the read.
+      await assertSucceeds(
+        setDoc(doc(clientAdminDb, viewerPath(UID_CLIENT_ADMIN)), {
+          userId: UID_CLIENT_ADMIN, workspaceId: WS_1, clientId: CLIENT_A, updatedAt: nowISO,
+        })
+      );
+      await assertSucceeds(getDoc(doc(clientAdminDb, cfgPath)));
+
+      // Pointing at a client they do not belong to, registering for another uid, or adding fields is denied.
+      await assertFails(
+        setDoc(doc(clientOtherDb, viewerPath(UID_CLIENT_OTHER)), {
+          userId: UID_CLIENT_OTHER, workspaceId: WS_1, clientId: CLIENT_A, updatedAt: nowISO,
+        })
+      );
+      await assertFails(
+        setDoc(doc(strangerDb, viewerPath(UID_CLIENT_ADMIN)), {
+          userId: UID_CLIENT_ADMIN, workspaceId: WS_1, clientId: CLIENT_A, updatedAt: nowISO,
+        })
+      );
+      await assertFails(
+        setDoc(doc(strangerDb, viewerPath('uid_random_verified_stranger')), {
+          userId: 'uid_random_verified_stranger', workspaceId: WS_1, clientId: CLIENT_A, updatedAt: nowISO,
+        })
+      );
+      await assertFails(
+        setDoc(doc(clientAdminDb, viewerPath(UID_CLIENT_ADMIN)), {
+          userId: UID_CLIENT_ADMIN, workspaceId: WS_1, clientId: CLIENT_A, updatedAt: nowISO, role: 'owner',
+        })
+      );
+      // Another user's pointer is not readable by a client; the owner can list pointers.
+      await assertFails(getDoc(doc(clientOtherDb, viewerPath(UID_CLIENT_ADMIN))));
+      await assertSucceeds(getDocs(collection(authedDb(UID_OWNER_1, 'owner1@rainbyte.studio', true), `workspaces/${WS_1}/portal_viewers`)));
+
+      // Revoking the client membership immediately removes portal_config access, even with a stale pointer.
+      const adminMemId = computeDeterministicClientMembershipId(WS_1, CLIENT_A, UID_CLIENT_ADMIN);
+      await adminDb.doc(`workspaces/${WS_1}/client_memberships/${adminMemId}`).update({ status: 'revoked' });
+      await assertFails(getDoc(doc(clientAdminDb, cfgPath)));
     });
 
     it('28. Rainbyte Inquiry & Leads Integration: Enforces studio-only access, denies Client Portal users, blocks client SDK direct creation, and protects idempotency collection', async () => {

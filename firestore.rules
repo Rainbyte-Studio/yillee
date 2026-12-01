@@ -92,6 +92,17 @@ service cloud.firestore {
         hasActiveWorkspaceClientMembership(workspaceId, clientId);
     }
 
+    // Active client portal viewer: the caller registered a portal_viewers pointer and the
+    // client membership it points to is still active (re-checked on every read).
+    function isActivePortalViewer(workspaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_viewers/$(request.auth.uid)) &&
+        hasActiveWorkspaceClientMembership(
+          workspaceId,
+          get(/databases/$(database)/documents/workspaces/$(workspaceId)/portal_viewers/$(request.auth.uid)).data.clientId
+        );
+    }
+
     function isActiveClientAdmin(workspaceId, clientId) {
       return isVerified() &&
         isWorkspacePortalEnabled(workspaceId) &&
@@ -1670,10 +1681,28 @@ service cloud.firestore {
 
       // 3r. Workspace Client Portal Configuration
       match /portal_config/{configId} {
-        allow get: if isValidId(workspaceId) && isValidId(configId) && (isWorkspaceMember(workspaceId) || isVerified());
+        allow get: if isValidId(workspaceId) && isValidId(configId) && (isWorkspaceMember(workspaceId) || isActivePortalViewer(workspaceId));
         allow list: if isWorkspaceMember(workspaceId);
         allow create, update: if isValidId(workspaceId) && isValidId(configId) && isWorkspaceOwner(workspaceId);
         allow delete: if false;
+      }
+
+      // 3r-b. Portal Viewers (client self-registration pointer used to authorize portal_config reads)
+      match /portal_viewers/{viewerUid} {
+        allow get: if isValidId(workspaceId) && isValidId(viewerUid) && isVerified() &&
+          (request.auth.uid == viewerUid || isWorkspaceMember(workspaceId));
+        allow list: if isWorkspaceOwner(workspaceId);
+        allow create, update: if isValidId(workspaceId) && isValidId(viewerUid) && isVerified() &&
+          request.auth.uid == viewerUid &&
+          incoming().keys().hasOnly(['userId', 'workspaceId', 'clientId', 'updatedAt']) &&
+          incoming().keys().hasAll(['userId', 'workspaceId', 'clientId', 'updatedAt']) &&
+          incoming().userId == viewerUid &&
+          incoming().workspaceId == workspaceId &&
+          isValidId(incoming().clientId) &&
+          incoming().updatedAt is string && incoming().updatedAt.size() <= 64 &&
+          hasActiveWorkspaceClientMembership(workspaceId, incoming().clientId);
+        allow delete: if isValidId(workspaceId) && isValidId(viewerUid) && isVerified() &&
+          (request.auth.uid == viewerUid || isWorkspaceOwner(workspaceId));
       }
 
       // 3s. Portal Client Profiles (Client-Safe Overview & Enablement)

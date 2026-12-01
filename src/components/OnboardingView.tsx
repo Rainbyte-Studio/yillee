@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Building2,
@@ -25,7 +25,9 @@ import {
   parseInvitationInput,
   validateWorkspaceName,
 } from '../domain/businessLogic';
+import { buildEarlyAccessMailtoUrl } from '../config/appMeta';
 import {
+  fetchWorkspaceCreationEligibility,
   previewClientInvitationRecord,
   previewStudioInvitationRecord,
   previewWorkspaceMemberInvitationRecord,
@@ -74,6 +76,28 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
   onTriggerStudioInvite,
 }) => {
   const [step, setStep] = useState<OnboardingStep>('welcome');
+
+  // Closed self-service signup: the backend decides whether this account may create a workspace.
+  const [creationAccess, setCreationAccess] = useState<'checking' | 'allowed' | 'invitation_required' | 'limit_reached'>(
+    'checking'
+  );
+  useEffect(() => {
+    let cancelled = false;
+    fetchWorkspaceCreationEligibility(user)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.eligible) setCreationAccess('allowed');
+        else setCreationAccess(result.reason === 'owner_limit_reached' ? 'limit_reached' : 'invitation_required');
+      })
+      .catch(() => {
+        // If the check itself fails, fall back to the invitation path; the server still enforces eligibility.
+        if (!cancelled) setCreationAccess('invitation_required');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+  const canCreateWorkspace = creationAccess === 'allowed';
 
   // Workspace creation state
   const [workspaceName, setWorkspaceName] = useState('');
@@ -331,7 +355,8 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
             </p>
 
             <div className="space-y-3 pt-2">
-              {/* Primary Action: Create Your Workspace */}
+              {/* Primary Action: Create Your Workspace (only when the backend allows it) */}
+              {canCreateWorkspace ? (
               <button
                 type="button"
                 onClick={() => setStep('create')}
@@ -352,6 +377,47 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                   </p>
                 </div>
               </button>
+              ) : (
+                <div
+                  className="w-full text-left p-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] flex items-start gap-4"
+                  aria-live="polite"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                    {creationAccess === 'checking' ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <Lock className="w-5 h-5" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm font-semibold text-[#111114] dark:text-[#F5F5F7] font-display">
+                      {creationAccess === 'checking'
+                        ? 'Checking studio access…'
+                        : creationAccess === 'limit_reached'
+                          ? 'Workspace limit reached'
+                          : 'Studio sign-up is invitation-only'}
+                    </span>
+                    {creationAccess !== 'checking' && (
+                      <>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                          {creationAccess === 'limit_reached'
+                            ? 'You already own the maximum number of workspaces for your account.'
+                            : 'Yillee is in early access. Open the studio invitation link you received, enter it below, or request early access.'}
+                        </p>
+                        {creationAccess === 'invitation_required' && (
+                          <a
+                            href={buildEarlyAccessMailtoUrl()}
+                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-[#111114] dark:text-[#F5F5F7] underline underline-offset-2"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Request early access</span>
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Secondary Action: Join with Invitation */}
               <button
@@ -383,7 +449,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
           </div>
         )}
 
-        {step === 'create' && (
+        {step === 'create' && canCreateWorkspace && (
           <div className="yille-solid-card rounded-2xl p-8 sm:p-10 space-y-6">
             <button
               type="button"
