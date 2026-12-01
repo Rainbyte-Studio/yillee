@@ -3981,6 +3981,10 @@ describeIfEmulator(
         })
       ).rejects.toThrow(/verified/i);
 
+      // Membership index as written by workspace provisioning (WorkspaceMember shape: `userId`, no `uid`).
+      const ownerMemberDoc = (await adminDb.doc(`workspaces/${WS_1}/members/${UID_OWNER_1}`).get()).data()!;
+      await adminDb.doc(`user_memberships/${UID_OWNER_1}_${WS_1}`).set(ownerMemberDoc);
+
       const serverSyncResult = await syncUserProfileIdentityOnServer({
         db: adminDb,
         caller: {
@@ -3994,6 +3998,16 @@ describeIfEmulator(
       expect(serverSyncResult.email).toBe('server-verified-owner1@rainbyte.studio');
       expect(serverSyncResult.emailChanged).toBe(true);
       expect(serverSyncResult.profile.notificationPreferences).toEqual(initialPrefs);
+
+      // A-15 regression: the membership index and workspace member record follow the verified email.
+      expect(serverSyncResult.updatedMembershipsCount).toBe(1);
+      expect((await adminDb.doc(`user_memberships/${UID_OWNER_1}_${WS_1}`).get()).data()?.email).toBe(
+        'server-verified-owner1@rainbyte.studio'
+      );
+      expect((await adminDb.doc(`workspaces/${WS_1}/members/${UID_OWNER_1}`).get()).data()?.email).toBe(
+        'server-verified-owner1@rainbyte.studio'
+      );
+      expect((await adminDb.doc(`workspaces/${WS_1}/members/${UID_OWNER_1}`).get()).data()?.role).toBe('owner');
     });
 
     it('27b. Portal config isolation: only workspace members and active client portal viewers may read portal_config; viewer pointers are self-only and membership-checked', async () => {

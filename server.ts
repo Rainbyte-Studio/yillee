@@ -21,6 +21,12 @@ import {
 } from './src/server/studioInvitationService.ts';
 import { decideChangeRequestProposalOnServer } from './src/server/changeRequestService.ts';
 import {
+  API_RATE_LIMITS,
+  FixedWindowRateLimiter,
+  createRateLimitMiddleware,
+  resolveTrustProxyHops,
+} from './src/server/rateLimit.ts';
+import {
   createWorkspaceOnServer,
   resolveWorkspaceCreationEligibility,
 } from './src/server/workspaceProvisioningService.ts';
@@ -332,6 +338,43 @@ export function createInvitationApiRouter(
   customEnv: NodeJS.ProcessEnv = process.env
 ) {
   const router = express.Router();
+
+  // Best-effort abuse protection for the public API (per instance, keyed by client IP).
+  const rateLimiter = new FixedWindowRateLimiter();
+  router.use(createRateLimitMiddleware(rateLimiter, API_RATE_LIMITS.global));
+  router.use(/\/webhooks\/rainbyte-inquiries$/, createRateLimitMiddleware(rateLimiter, API_RATE_LIMITS.webhook));
+  router.post(
+    /\/(portal\/invitations|studio-invitations|workspaces\/member-invitations)\/(preview|redeem)$/,
+    createRateLimitMiddleware(rateLimiter, API_RATE_LIMITS.invitations)
+  );
+  router.post('/studio-signup/waitlist/join', createRateLimitMiddleware(rateLimiter, API_RATE_LIMITS.waitlist));
+  router.post('/workspaces/create', createRateLimitMiddleware(rateLimiter, API_RATE_LIMITS.workspaceCreate));
+
+  // POST /api/csp-report — receives report-only CSP violations; logs a minimal, PII-free summary.
+  router.post(
+    '/csp-report',
+    express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '16kb' }),
+    (req: Request, res: Response) => {
+      const body = req.body as Record<string, unknown> | Record<string, unknown>[] | undefined;
+      const reports = Array.isArray(body) ? body.map((r) => (r?.body ?? r) as Record<string, unknown>) : [
+        ((body as Record<string, unknown> | undefined)?.['csp-report'] ?? body ?? {}) as Record<string, unknown>,
+      ];
+      for (const r of reports.slice(0, 10)) {
+        const pick = (k1: string, k2: string) => String(r?.[k1] ?? r?.[k2] ?? '').slice(0, 200);
+        const stripQuery = (u: string) => u.split(/[?#]/)[0];
+        console.warn(
+          JSON.stringify({
+            event: 'csp_violation',
+            directive: pick('effective-directive', 'effectiveDirective') || pick('violated-directive', 'violatedDirective'),
+            blocked: stripQuery(pick('blocked-uri', 'blockedURL')),
+            page: stripQuery(pick('document-uri', 'documentURL')),
+          })
+        );
+      }
+      res.status(204).end();
+    }
+  );
+
   router.use(createRainbyteWebhookRouter(customDb, customEnv));
   router.use(express.json({ limit: '64kb' }));
 
@@ -1126,6 +1169,21 @@ export function resolveServerPort(raw: string | undefined): number {
   return Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : 3000;
 }
 
+/** Candidate Content-Security-Policy (report-only). Allows Firebase Auth/Firestore and Google Fonts. */
+export const CSP_REPORT_ONLY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com",
+  'frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com',
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  'report-uri /api/csp-report',
+].join('; ');
+
 /**
  * Baseline security headers for the production server. `FRAME_ANCESTORS`
  * (space-separated origins) can extend the allowed embedders when needed.
@@ -1135,6 +1193,9 @@ export function createSecurityHeadersMiddleware(env: NodeJS.ProcessEnv = process
   const frameAncestors = `'self'${extraAncestors ? ` ${extraAncestors}` : ''}`;
   return (_req: Request, res: Response, next: express.NextFunction) => {
     res.setHeader('Content-Security-Policy', `frame-ancestors ${frameAncestors}`);
+    // Full policy in report-only mode first: violations are reported to /api/csp-report
+    // without blocking anything, so the policy can be tuned before it is enforced.
+    res.setHeader('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000');
@@ -1167,6 +1228,8 @@ export function createSpaRouter(distPath: string) {
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  // Resolve the real client IP behind Google Front End (used by rate limiting).
+  app.set('trust proxy', resolveTrustProxyHops(process.env));
   const httpServer = http.createServer(app);
   const PORT = resolveServerPort(process.env.PORT);
 

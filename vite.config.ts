@@ -28,6 +28,19 @@ export default defineConfig(() => {
       __YILLE_BUILD_TIMESTAMP__: JSON.stringify(BUILD_TIMESTAMP_ISO),
       __YILLE_APP_URL__: JSON.stringify(process.env.APP_URL || ''),
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Long-lived vendor chunks: app deploys don't invalidate the cached Firebase/React code.
+          advancedChunks: {
+            groups: [
+              { name: 'vendor-firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
+              { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(process.cwd(), '.'),

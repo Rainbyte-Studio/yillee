@@ -178,3 +178,99 @@ describe('resolveServerCanonicalAppOrigin', () => {
     expect(isAutoAssignedRunAppOrigin('https://app.yillee.com')).toBe(false);
   });
 });
+
+describe('rate limiting', () => {
+  it('FixedWindowRateLimiter allows up to max per window and resets afterwards', async () => {
+    const { FixedWindowRateLimiter } = await import('../server/rateLimit');
+    let now = 1_000_000;
+    const limiter = new FixedWindowRateLimiter(() => now);
+    const rule = { name: 't', windowMs: 10_000, max: 3 };
+    expect([1, 2, 3].map(() => limiter.hit(rule, 'ip1').allowed)).toEqual([true, true, true]);
+    const blocked = limiter.hit(rule, 'ip1');
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSec).toBe(10);
+    expect(limiter.hit(rule, 'ip2').allowed).toBe(true);
+    now += 10_001;
+    expect(limiter.hit(rule, 'ip1').allowed).toBe(true);
+  });
+
+  it('resolveTrustProxyHops defaults to 1 and accepts small overrides', async () => {
+    const { resolveTrustProxyHops } = await import('../server/rateLimit');
+    expect(resolveTrustProxyHops({})).toBe(1);
+    expect(resolveTrustProxyHops({ TRUST_PROXY_HOPS: '2' })).toBe(2);
+    expect(resolveTrustProxyHops({ TRUST_PROXY_HOPS: '99' })).toBe(1);
+  });
+
+  it('API router returns 429 with Retry-After once the waitlist limit is exceeded', async () => {
+    const { createInvitationApiRouter } = await import('../../server');
+    const app = express();
+    const fakeDb = {} as unknown as import('firebase-admin/firestore').Firestore;
+    const rejectToken = async () => {
+      throw new Error('not used');
+    };
+    app.use('/api', createInvitationApiRouter(fakeDb, undefined, rejectToken, {}));
+    const srv = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    try {
+      const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/studio-signup/waitlist/join`;
+      const statuses: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+        statuses.push(res.status);
+        if (res.status === 429) {
+          expect(res.headers.get('retry-after')).toBeTruthy();
+          expect(await res.json()).toMatchObject({ code: 'RATE_LIMITED' });
+        }
+      }
+      expect(statuses.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
+      expect(statuses[5]).toBe(429);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  });
+});
+
+describe('CSP report-only', () => {
+  it('sends the report-only policy alongside the enforced frame-ancestors policy', async () => {
+    const { CSP_REPORT_ONLY_POLICY } = await import('../../server');
+    const headers: Record<string, string> = {};
+    const res = { setHeader: (k: string, v: string) => (headers[k] = v) } as unknown as express.Response;
+    createSecurityHeadersMiddleware({})({} as express.Request, res, () => undefined);
+    expect(headers['Content-Security-Policy']).toBe("frame-ancestors 'self'");
+    expect(headers['Content-Security-Policy-Report-Only']).toBe(CSP_REPORT_ONLY_POLICY);
+    expect(CSP_REPORT_ONLY_POLICY).toContain("object-src 'none'");
+    expect(CSP_REPORT_ONLY_POLICY).toContain('report-uri /api/csp-report');
+  });
+
+  it('accepts CSP reports and logs them without query strings', async () => {
+    const { createInvitationApiRouter } = await import('../../server');
+    const app = express();
+    app.use('/api', createInvitationApiRouter({} as never, undefined, async () => { throw new Error('x'); }, {}));
+    const srv = await new Promise<Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const res = await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/csp-report`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/csp-report' },
+        body: JSON.stringify({
+          'csp-report': {
+            'document-uri': 'https://app.yillee.com/clients?token=secret',
+            'blocked-uri': 'https://evil.example/x.js?y=1',
+            'effective-directive': 'script-src-elem',
+          },
+        }),
+      });
+      expect(res.status).toBe(204);
+      const logged = String(spy.mock.calls[0]?.[0] ?? '');
+      expect(logged).toContain('script-src-elem');
+      expect(logged).toContain('https://app.yillee.com/clients');
+      expect(logged).not.toContain('secret');
+    } finally {
+      spy.mockRestore();
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  });
+});
