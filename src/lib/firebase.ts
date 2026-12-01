@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { OFFICIAL_APP_URL } from '../config/appMeta';
+import { APP_CHECK_RECAPTCHA_ENTERPRISE_SITE_KEY, shouldInitializeAppCheck } from '../config/appCheck';
 import { sanitizeSharedApplicationOrigin } from '../domain/businessLogic';
 import {
   FirestoreOperationError,
@@ -15,6 +17,20 @@ export { FirestoreOperationError, toUserSafeFirestoreMessage };
 declare const __YILLE_APP_URL__: string | undefined;
 
 const app = initializeApp(firebaseConfig);
+
+// App Check must start before Firestore/Auth requests so they carry App Check tokens.
+// Browser only, and only on hostnames registered on the reCAPTCHA Enterprise key.
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && shouldInitializeAppCheck(window.location?.hostname)) {
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(APP_CHECK_RECAPTCHA_ENTERPRISE_SITE_KEY),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (err) {
+    // Never block the app on App Check; requests continue as unverified until enforcement.
+    console.warn('App Check initialization failed:', err instanceof Error ? err.message : String(err));
+  }
+}
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();

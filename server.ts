@@ -1172,12 +1172,12 @@ export function resolveServerPort(raw: string | undefined): number {
 /** Candidate Content-Security-Policy (report-only). Allows Firebase Auth/Firestore and Google Fonts. */
 export const CSP_REPORT_ONLY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com",
+  "script-src 'self' https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com",
-  'frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com',
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com https://content-firebaseappcheck.googleapis.com",
+  'frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.google.com https://www.recaptcha.net',
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
