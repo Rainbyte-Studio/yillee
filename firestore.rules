@@ -1344,7 +1344,7 @@ service cloud.firestore {
       // 3j-2. Active Timers (At Most One Running Timer per User per Workspace — Keyed by userId)
       match /active_timers/{timerUserId} {
         allow get: if isValidId(workspaceId) && isValidId(timerUserId) && isWorkspaceMember(workspaceId) && (request.auth.uid == timerUserId || isWorkspaceOwner(workspaceId));
-        allow list: if isWorkspaceMember(workspaceId);
+        allow list: if isWorkspaceOwner(workspaceId) || (isWorkspaceMember(workspaceId) && resource.data.userId == request.auth.uid);
         allow create, update: if isValidId(workspaceId) && isValidId(timerUserId) && isValidActiveTimer(incoming()) &&
           incoming().workspaceId == workspaceId &&
           incoming().userId == timerUserId &&

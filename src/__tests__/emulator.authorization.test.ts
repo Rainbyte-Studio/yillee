@@ -2390,6 +2390,18 @@ describeIfEmulator(
         getDoc(doc(clientAdminDb, `workspaces/${WS_1}/active_timers/${UID_MEMBER_1}`))
       );
 
+      // 3b. Listing active timers: members may only list their own timer; owners may list all.
+      await assertSucceeds(
+        getDocs(
+          query(
+            collection(memberDb, `workspaces/${WS_1}/active_timers`),
+            where('userId', '==', UID_MEMBER_1)
+          )
+        )
+      );
+      await assertFails(getDocs(collection(memberDb, `workspaces/${WS_1}/active_timers`)));
+      await assertSucceeds(getDocs(collection(ownerDb, `workspaces/${WS_1}/active_timers`)));
+
       // 4. Owner-only member_cost_rates and time_entry_costs:
       // Studio Owner can create & read; Studio Member and Client users are strictly denied!
       const costRate = {
