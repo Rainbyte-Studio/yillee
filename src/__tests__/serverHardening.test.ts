@@ -274,3 +274,16 @@ describe('CSP report-only', () => {
     }
   });
 });
+
+describe('App Check configuration', () => {
+  it('initializes only on hostnames registered on the reCAPTCHA key', async () => {
+    const { shouldInitializeAppCheck, APP_CHECK_RECAPTCHA_ENTERPRISE_SITE_KEY } = await import('../config/appCheck');
+    expect(APP_CHECK_RECAPTCHA_ENTERPRISE_SITE_KEY).toMatch(/^6L[\w-]{38}$/);
+    expect(shouldInitializeAppCheck('app.yillee.com')).toBe(true);
+    expect(shouldInitializeAppCheck('APP.YILLEE.COM')).toBe(true);
+    expect(shouldInitializeAppCheck('localhost')).toBe(true);
+    expect(shouldInitializeAppCheck('ais-dev-abc123.run.app')).toBe(false);
+    expect(shouldInitializeAppCheck('yillee-863803713738.us-west1.run.app')).toBe(false);
+    expect(shouldInitializeAppCheck(undefined)).toBe(false);
+  });
+});
