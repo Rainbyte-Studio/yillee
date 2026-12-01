@@ -156,7 +156,41 @@ export function getServerFirebaseAdmin(): {
   return { app: cachedAdminApp, db: cachedAdminDb!, config };
 }
 
-function classifyBackendFirestoreError(
+const CLIENT_SAFE_BACKEND_MESSAGES: Record<BackendErrorCategory, string> = {
+  BACKEND_MISCONFIGURED_TARGET: 'The service is temporarily unavailable. Please try again later.',
+  PREVIEW_SANDBOX_BACKEND_RESTRICTED: 'This action is not available in the preview environment.',
+  BACKEND_ADC_CREDENTIALS_MISSING: 'The service is temporarily unavailable. Please try again later.',
+  BACKEND_IAM_PERMISSION_DENIED: 'The service is temporarily unavailable. Please try again later.',
+  INTERNAL_SERVER_ERROR: 'An unexpected server error occurred. Please try again.',
+};
+
+/**
+ * Classifies backend Firestore/Admin failures. Diagnostic detail (project ID,
+ * database ID, IAM guidance) goes to server logs only; the returned `error`
+ * string is safe to send to any caller.
+ */
+export function classifyBackendFirestoreError(
+  err: unknown,
+  config: AppletFirebaseConfig,
+  featureLabel = 'Client portal invitation redemption'
+): { statusCode: number; code: BackendErrorCategory; error: string } {
+  const diagnostic = diagnoseBackendFirestoreError(err, config, featureLabel);
+  console.error(
+    JSON.stringify({
+      event: 'backend_firestore_error',
+      feature: featureLabel,
+      code: diagnostic.code,
+      detail: diagnostic.error,
+    })
+  );
+  return {
+    statusCode: diagnostic.statusCode,
+    code: diagnostic.code,
+    error: CLIENT_SAFE_BACKEND_MESSAGES[diagnostic.code],
+  };
+}
+
+function diagnoseBackendFirestoreError(
   err: unknown,
   config: AppletFirebaseConfig,
   featureLabel = 'Client portal invitation redemption'
@@ -981,10 +1015,54 @@ export function createRainbyteWebhookRouter(
   return router;
 }
 
+export function resolveServerPort(raw: string | undefined): number {
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : 3000;
+}
+
+/**
+ * Baseline security headers for the production server. `FRAME_ANCESTORS`
+ * (space-separated origins) can extend the allowed embedders when needed.
+ */
+export function createSecurityHeadersMiddleware(env: NodeJS.ProcessEnv = process.env) {
+  const extraAncestors = (env.FRAME_ANCESTORS || '').trim();
+  const frameAncestors = `'self'${extraAncestors ? ` ${extraAncestors}` : ''}`;
+  return (_req: Request, res: Response, next: express.NextFunction) => {
+    res.setHeader('Content-Security-Policy', `frame-ancestors ${frameAncestors}`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  };
+}
+
+/**
+ * Serves the built SPA: static assets from `distPath`, JSON 404 for unknown
+ * `/api` routes and missing asset files, and `index.html` for every other GET
+ * so deep links and refreshes (e.g. /privacy, /clients) load the app.
+ */
+export function createSpaRouter(distPath: string) {
+  const router = express.Router();
+  router.use(express.static(distPath, { index: false }));
+  router.all(/^\/api(\/.*)?$/, (_req, res) => {
+    res.status(404).json({ code: 'NOT_FOUND' });
+  });
+  router.get(/^\/assets\//, (_req, res) => {
+    res.status(404).end();
+  });
+  router.get('*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+  return router;
+}
+
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   const httpServer = http.createServer(app);
-  const PORT = 3000;
+  const PORT = resolveServerPort(process.env.PORT);
 
   const integrationEnv = ['RAINBYTE_WORKSPACE_ID', 'YILLEE_CRM_API_KEY', 'YILLEE_CRM_WEBHOOK_SECRET'];
   if (integrationEnv.some((name) => process.env[name]?.trim())) {
@@ -1011,11 +1089,8 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*all', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    app.use(createSecurityHeadersMiddleware(process.env));
+    app.use(createSpaRouter(path.join(process.cwd(), 'dist')));
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {

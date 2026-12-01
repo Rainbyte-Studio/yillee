@@ -1103,10 +1103,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       )
     );
 
-    // Studio Active Timers
+    // Studio Active Timers — scoped to the signed-in user's own timer so the
+    // query satisfies the self-or-owner list rule for every member role.
     unsubs.push(
       onSnapshot(
-        collection(db, 'workspaces', wsId, 'active_timers'),
+        query(collection(db, 'workspaces', wsId, 'active_timers'), where('userId', '==', user.uid)),
         (snap) => {
           const list = snap.docs.map((d) => d.data() as ActiveWorkspaceTimer);
           setActiveTimers(list);

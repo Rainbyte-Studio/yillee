@@ -207,6 +207,9 @@ describe('Firestore Security Rules Hardening & Dirty Dozen Verification', () => 
       /match \/active_timers\/\{timerUserId\}[\s\S]*?isWorkspaceMember\(workspaceId\)/
     );
     expect(rulesText).toMatch(
+      /match \/active_timers\/\{timerUserId\}[\s\S]*?allow list: if isWorkspaceOwner\(workspaceId\) \|\| \(isWorkspaceMember\(workspaceId\) && resource\.data\.userId == request\.auth\.uid\);/
+    );
+    expect(rulesText).toMatch(
       /match \/member_cost_rates\/\{rateId\}[\s\S]*?allow list: if isWorkspaceOwner\(workspaceId\);/
     );
     expect(rulesText).toMatch(
