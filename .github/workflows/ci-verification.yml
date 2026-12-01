@@ -41,3 +41,25 @@ jobs:
 
       - name: Production bundle build
         run: npm run build
+
+      # `npm start` runs `node server.ts` with Node's built-in TypeScript type stripping,
+      # which rejects some TS syntax (parameter properties, enums, namespaces) that tsc and
+      # vitest accept. Start the real production server and probe it so such errors fail CI.
+      - name: Production server start smoke test
+        run: |
+          NODE_ENV=production PORT=3456 node server.ts > server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3456/; then break; fi
+            sleep 1
+          done
+          set -e
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/privacy)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/api/does-not-exist)" = "404"
+          kill $SERVER_PID
+        env:
+          CI: 'true'
+      - name: Show server log on failure
+        if: failure()
+        run: cat server.log || true

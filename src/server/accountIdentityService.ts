@@ -67,9 +67,10 @@ export async function syncUserProfileIdentityOnServer(
     typeof displayName === 'string' ? displayName.trim().slice(0, 120) : undefined;
 
   const userRef = db.collection('users').doc(uid);
+  // Membership index documents store the member's UID in `userId` (WorkspaceMember).
   const membershipsSnap = await db
     .collection('user_memberships')
-    .where('uid', '==', uid)
+    .where('userId', '==', uid)
     .get();
 
   return db.runTransaction(async (tx) => {
@@ -146,7 +147,7 @@ export async function syncUserProfileIdentityOnServer(
 
     membershipsSnap.docs.forEach((membershipDoc, idx) => {
       const mData = membershipDoc.data();
-      if (mData.uid !== uid) return;
+      if ((mData.userId ?? mData.uid) !== uid) return;
 
       const memberEmailChanged = (mData.email || '').trim().toLowerCase() !== verifiedEmail;
       const memberNameChanged =
@@ -167,7 +168,7 @@ export async function syncUserProfileIdentityOnServer(
       const wsMemberSnap = workspaceMemberSnaps[idx];
       if (wsMemberSnap && wsMemberSnap.exists) {
         const wsMemberData = wsMemberSnap.data() || {};
-        if (wsMemberData.uid === uid) {
+        if ((wsMemberData.userId ?? wsMemberData.uid) === uid) {
           const wsEmailChanged =
             (wsMemberData.email || '').trim().toLowerCase() !== verifiedEmail;
           const wsNameChanged =

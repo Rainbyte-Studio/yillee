@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "yillee",
   "private": true,
   "version": "0.2.0",
   "type": "module",
@@ -15,31 +15,31 @@
   },
   "dependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
-    "@google/genai": "^2.4.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "firebase": "^13.2.0",
-    "firebase-admin": "^14.5.0",
+    "@google/genai": "^2.32.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.0",
+    "dotenv": "^17.4.2",
+    "express": "^4.22.3",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1",
     "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "motion": "^12.43.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0"
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
-    "@types/express": "^4.17.21",
-    "@types/node": "^22.14.0",
-    "@types/react": "^19.3.0",
+    "@types/express": "^4.17.25",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
-    "eslint": "^10.14.0",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
+    "autoprefixer": "^10.7.1",
+    "esbuild": "^0.25.12",
+    "eslint": "^10.16.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

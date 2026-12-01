@@ -57,28 +57,9 @@ import {
   OverviewView,
 } from './components/OverviewAndClientsView';
 import {
-  QuoteEditorModal,
-  QuotePreviewModal,
-  QuotesAndTemplatesView,
-} from './components/QuotesAndTemplatesView';
-import {
-  ProjectsView,
-  TasksView,
-  WebsitesView,
-} from './components/ProjectsWebsitesTasksView';
-import {
-  ChargesAndPaymentsView,
-  ServicesAndRenewalsView,
-} from './components/ServicesAndChargesView';
-import { SupportRequestsView } from './components/SupportRequestsView';
-import { LeadsView } from './components/LeadsView';
-import {
   ActiveWorkspaceTimerBanner,
   TimeEntryModal,
 } from './components/TimeTrackingComponents';
-import { ClientPortalView } from './components/ClientPortalView';
-import { PublicPagesView } from './components/PublicPagesView';
-import { SettingsView } from './components/SettingsView';
 import {
   APP_ENVIRONMENT_LABEL,
   APP_VERSION,
@@ -89,12 +70,33 @@ import {
 } from './config/appMeta';
 import { PublicPageRoute } from './config/legalAndSupportContent';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
+import { lazyNamed } from './lib/lazyNamed';
+
+// Large, section-specific views load on demand to keep the initial bundle small.
+const LeadsView = lazyNamed(() => import('./components/LeadsView'), 'LeadsView');
+const SupportRequestsView = lazyNamed(() => import('./components/SupportRequestsView'), 'SupportRequestsView');
+const ClientPortalView = lazyNamed(() => import('./components/ClientPortalView'), 'ClientPortalView');
+const PublicPagesView = lazyNamed(() => import('./components/PublicPagesView'), 'PublicPagesView');
+const SettingsView = lazyNamed(() => import('./components/SettingsView'), 'SettingsView');
+const StudioAccessAdminModal = lazyNamed(() => import('./components/StudioAccessAdminModal'), 'StudioAccessAdminModal', {
+  fallback: 'none',
+});
+const loadQuotes = () => import('./components/QuotesAndTemplatesView');
+const QuotesAndTemplatesView = lazyNamed(loadQuotes, 'QuotesAndTemplatesView');
+const QuoteEditorModal = lazyNamed(loadQuotes, 'QuoteEditorModal', { fallback: 'none' });
+const QuotePreviewModal = lazyNamed(loadQuotes, 'QuotePreviewModal', { fallback: 'none' });
+const loadProjects = () => import('./components/ProjectsWebsitesTasksView');
+const ProjectsView = lazyNamed(loadProjects, 'ProjectsView');
+const TasksView = lazyNamed(loadProjects, 'TasksView');
+const WebsitesView = lazyNamed(loadProjects, 'WebsitesView');
+const loadServices = () => import('./components/ServicesAndChargesView');
+const ServicesAndRenewalsView = lazyNamed(loadServices, 'ServicesAndRenewalsView');
+const ChargesAndPaymentsView = lazyNamed(loadServices, 'ChargesAndPaymentsView');
 import {
   AuthenticationCard,
   EmailVerificationPendingScreen,
 } from './components/AuthenticationViews';
 import { OnboardingView } from './components/OnboardingView';
-import { StudioAccessAdminModal } from './components/StudioAccessAdminModal';
 import {
   NotificationCenterBell,
   NotificationsPageView,
