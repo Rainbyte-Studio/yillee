@@ -25,6 +25,12 @@ import {
   resolveWorkspaceCreationEligibility,
 } from './src/server/workspaceProvisioningService.ts';
 import {
+  decideStudioWaitlistEntry,
+  joinStudioWaitlist,
+  listStudioWaitlist,
+  setStudioSignupMode,
+} from './src/server/studioSignupService.ts';
+import {
   createWorkspaceMemberInvitationOnServer,
   previewWorkspaceMemberInvitationOnServer,
   redeemWorkspaceMemberInvitationOnServer,
@@ -635,6 +641,72 @@ export function createInvitationApiRouter(
     }
   });
 
+  // ---- Studio signup mode & waitlist -------------------------------------
+  const resolveAdminCtx = () =>
+    customDb && (customApp || customVerifyIdToken)
+      ? {
+          db: customDb,
+          app: customApp,
+          config: { projectId: 'demo-yillee-test', firestoreDatabaseId: '(default)' } as AppletFirebaseConfig,
+        }
+      : getServerFirebaseAdmin();
+
+  const handleSignupRoute =
+    (featureLabel: string, handler: (req: Request, ctx: ReturnType<typeof resolveAdminCtx>) => Promise<unknown>) =>
+    async (req: Request, res: Response) => {
+      let targetConfig: AppletFirebaseConfig = { projectId: 'unknown', firestoreDatabaseId: 'unknown' };
+      try {
+        const ctx = resolveAdminCtx();
+        targetConfig = ctx.config;
+        res.status(200).json(await handler(req, ctx));
+      } catch (err: unknown) {
+        if (err instanceof InvitationRedemptionError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        const classified = classifyBackendFirestoreError(err, targetConfig, featureLabel);
+        res.status(classified.statusCode).json({ error: classified.error, code: classified.code });
+      }
+    };
+
+  // POST /api/studio-signup/waitlist/join — signed-in user requests early access (waitlist mode only).
+  router.post(
+    '/studio-signup/waitlist/join',
+    handleSignupRoute('Studio waitlist', async (req, ctx) => {
+      const caller = await verifyBearerTokenIdentity(req, ctx.app, customVerifyIdToken);
+      const { studioName, website, message } = req.body || {};
+      return joinStudioWaitlist({ db: ctx.db, caller, studioName, website, message, env: customEnv });
+    })
+  );
+
+  // GET /api/platform/studio-signup — operator: current mode and waitlist entries.
+  router.get(
+    '/platform/studio-signup',
+    handleSignupRoute('Studio signup administration', async (req, ctx) => {
+      const caller = await verifyBearerTokenIdentity(req, ctx.app, customVerifyIdToken);
+      return listStudioWaitlist({ db: ctx.db, caller, env: customEnv });
+    })
+  );
+
+  // POST /api/platform/studio-signup/mode — operator: switch invite | waitlist | open.
+  router.post(
+    '/platform/studio-signup/mode',
+    handleSignupRoute('Studio signup administration', async (req, ctx) => {
+      const caller = await verifyBearerTokenIdentity(req, ctx.app, customVerifyIdToken);
+      return setStudioSignupMode({ db: ctx.db, caller, mode: (req.body || {}).mode, env: customEnv });
+    })
+  );
+
+  // POST /api/platform/studio-signup/waitlist/decide — operator: approve or decline a request.
+  router.post(
+    '/platform/studio-signup/waitlist/decide',
+    handleSignupRoute('Studio signup administration', async (req, ctx) => {
+      const caller = await verifyBearerTokenIdentity(req, ctx.app, customVerifyIdToken);
+      const { uid, decision } = req.body || {};
+      return decideStudioWaitlistEntry({ db: ctx.db, caller, uid, decision, env: customEnv });
+    })
+  );
+
   // GET /api/workspaces/creation-eligibility
   // Tells the signed-in caller whether they may create a studio workspace (closed self-service signup).
   router.get('/workspaces/creation-eligibility', async (req: Request, res: Response) => {
@@ -653,7 +725,7 @@ export function createInvitationApiRouter(
           : getServerFirebaseAdmin();
       targetConfig = adminCtx.config;
       const caller = await verifyBearerTokenIdentity(req, adminCtx.app, customVerifyIdToken);
-      const eligibility = await resolveWorkspaceCreationEligibility({ db: adminCtx.db, caller });
+      const eligibility = await resolveWorkspaceCreationEligibility({ db: adminCtx.db, caller, env: customEnv });
       res.status(200).json(eligibility);
     } catch (err: unknown) {
       if (err instanceof InvitationRedemptionError) {
@@ -694,6 +766,7 @@ export function createInvitationApiRouter(
         timezone: timezone ? String(timezone) : undefined,
         dateFormat,
         clientRequestId: clientRequestId ? String(clientRequestId) : undefined,
+        env: customEnv,
       });
 
       res.status(200).json(result);

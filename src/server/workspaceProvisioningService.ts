@@ -14,6 +14,12 @@ import {
   type VerifiedCallerIdentity,
 } from './invitationRedemptionService.ts';
 import { isPlatformOperatorAuthorized, type VerifiedOperatorIdentity } from './studioInvitationService.ts';
+import {
+  getStudioSignupMode,
+  getStudioWaitlistEntry,
+  type StudioSignupMode,
+  type StudioWaitlistStatus,
+} from './studioSignupService.ts';
 
 const VALID_CURRENCIES: CurrencyCode[] = ['EUR', 'USD', 'GBP'];
 const VALID_DATE_FORMATS: DateFormatPreference[] = ['DD/MM/YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY'];
@@ -27,6 +33,8 @@ export const MAX_OWNED_WORKSPACES = 5;
 export type WorkspaceCreationEligibilityReason =
   | 'platform_operator'
   | 'existing_owner'
+  | 'open_signup'
+  | 'waitlist_approved'
   | 'invitation_required'
   | 'owner_limit_reached'
   | 'email_not_verified'
@@ -37,14 +45,18 @@ export interface WorkspaceCreationEligibility {
   reason: WorkspaceCreationEligibilityReason;
   ownedWorkspaceCount: number;
   maxOwnedWorkspaces: number;
+  signupMode: StudioSignupMode;
+  waitlistStatus: StudioWaitlistStatus | 'none';
+  isPlatformOperator: boolean;
 }
 
 /**
- * Public studio self-service signup is closed. A new studio workspace can be
- * created only by:
- * - a platform operator (`PLATFORM_OPERATOR_UIDS` allowlist or `platformOperator` claim), or
- * - an account that already owns at least one workspace, up to MAX_OWNED_WORKSPACES.
- * Everyone else must redeem a studio invitation (which provisions its own workspace).
+ * Decides whether the caller may create a studio workspace, according to the
+ * operator-controlled signup mode (see studioSignupService):
+ * - platform operators: always (no owner limit);
+ * - accounts that already own a workspace: up to MAX_OWNED_WORKSPACES;
+ * - everyone else: only in `open` mode, or in `waitlist` mode once approved.
+ * Otherwise the caller must redeem a studio invitation (which provisions its own workspace).
  */
 export async function resolveWorkspaceCreationEligibility(params: {
   db: Firestore;
@@ -52,7 +64,14 @@ export async function resolveWorkspaceCreationEligibility(params: {
   env?: NodeJS.ProcessEnv;
 }): Promise<WorkspaceCreationEligibility> {
   const { db, caller, env = process.env } = params;
-  const base = { ownedWorkspaceCount: 0, maxOwnedWorkspaces: MAX_OWNED_WORKSPACES };
+  const signupMode = await getStudioSignupMode(db, env);
+  const base = {
+    ownedWorkspaceCount: 0,
+    maxOwnedWorkspaces: MAX_OWNED_WORKSPACES,
+    signupMode,
+    waitlistStatus: 'none' as StudioWaitlistStatus | 'none',
+    isPlatformOperator: false,
+  };
   if (!caller || !isValidFirestoreId(caller.uid)) {
     return { ...base, eligible: false, reason: 'unauthenticated' };
   }
@@ -60,21 +79,28 @@ export async function resolveWorkspaceCreationEligibility(params: {
     return { ...base, eligible: false, reason: 'email_not_verified' };
   }
   if (isPlatformOperatorAuthorized(caller as VerifiedOperatorIdentity, env).authorized) {
-    return { ...base, eligible: true, reason: 'platform_operator' };
+    return { ...base, isPlatformOperator: true, eligible: true, reason: 'platform_operator' };
   }
-  const ownedSnap = await db
-    .collection('workspaces')
-    .where('ownerId', '==', caller.uid)
-    .limit(MAX_OWNED_WORKSPACES + 1)
-    .get();
+  const [ownedSnap, waitlistEntry] = await Promise.all([
+    db.collection('workspaces').where('ownerId', '==', caller.uid).limit(MAX_OWNED_WORKSPACES + 1).get(),
+    getStudioWaitlistEntry(db, caller.uid),
+  ]);
   const ownedWorkspaceCount = ownedSnap.size;
-  if (ownedWorkspaceCount === 0) {
-    return { ...base, eligible: false, reason: 'invitation_required' };
-  }
+  const waitlistStatus: StudioWaitlistStatus | 'none' = waitlistEntry?.status ?? 'none';
+  const withState = { ...base, ownedWorkspaceCount, waitlistStatus };
   if (ownedWorkspaceCount >= MAX_OWNED_WORKSPACES) {
-    return { ...base, ownedWorkspaceCount, eligible: false, reason: 'owner_limit_reached' };
+    return { ...withState, eligible: false, reason: 'owner_limit_reached' };
   }
-  return { ...base, ownedWorkspaceCount, eligible: true, reason: 'existing_owner' };
+  if (ownedWorkspaceCount > 0) {
+    return { ...withState, eligible: true, reason: 'existing_owner' };
+  }
+  if (signupMode === 'open') {
+    return { ...withState, eligible: true, reason: 'open_signup' };
+  }
+  if (waitlistStatus === 'approved') {
+    return { ...withState, eligible: true, reason: 'waitlist_approved' };
+  }
+  return { ...withState, eligible: false, reason: 'invitation_required' };
 }
 
 export interface CreateWorkspaceParams {
@@ -225,7 +251,11 @@ export async function createWorkspaceOnServer(params: CreateWorkspaceParams): Pr
       throw new InvitationRedemptionError(
         403,
         'STUDIO_INVITATION_REQUIRED',
-        'Studio sign-up is invitation-only during early access. Use your studio invitation link or request early access.'
+        eligibility.signupMode === 'waitlist'
+          ? eligibility.waitlistStatus === 'pending'
+            ? 'Your early-access request is still being reviewed.'
+            : 'Studio sign-up requires approval. Join the waitlist or use your studio invitation link.'
+          : 'Studio sign-up is invitation-only during early access. Use your studio invitation link or request early access.'
       );
     }
   }

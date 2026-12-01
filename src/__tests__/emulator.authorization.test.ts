@@ -49,6 +49,13 @@ import {
 } from '../server/studioInvitationService';
 import { decideChangeRequestProposalOnServer } from '../server/changeRequestService';
 import {
+  decideStudioWaitlistEntry,
+  getStudioSignupMode,
+  joinStudioWaitlist,
+  listStudioWaitlist,
+  setStudioSignupMode,
+} from '../server/studioSignupService';
+import {
   MAX_OWNED_WORKSPACES,
   computeDeterministicWorkspaceId,
   createWorkspaceOnServer,
@@ -2854,6 +2861,131 @@ describeIfEmulator(
       await expect(
         resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: { ...caller, emailVerified: false } })
       ).resolves.toMatchObject({ eligible: false, reason: 'email_not_verified' });
+    });
+
+    it('22c. Studio signup modes & waitlist: invite by default, operator-only mode changes, waitlist join/approve/decline, open signup, and client SDK isolation', async () => {
+      const OPERATOR = { uid: 'uid_platform_op', email: 'op@rainbyte.studio', emailVerified: true, platformOperatorClaim: true };
+      const NON_OPERATOR = { uid: UID_OWNER_1, email: 'owner1@rainbyte.studio', emailVerified: true };
+      const APPLICANT = { uid: 'uid_waitlist_applicant', email: 'Applicant@Example.com', emailVerified: true, displayName: 'Ana Applicant' };
+      const DECLINED = { uid: 'uid_waitlist_declined', email: 'declined@example.com', emailVerified: true };
+      const OPEN_USER = { uid: 'uid_open_signup_user', email: 'open@example.com', emailVerified: true };
+
+      // Default (no setting, no env) is invite.
+      await expect(getStudioSignupMode(adminDb, {})).resolves.toBe('invite');
+      await expect(getStudioSignupMode(adminDb, { STUDIO_SIGNUP_MODE: 'waitlist' })).resolves.toBe('waitlist');
+      await expect(getStudioSignupMode(adminDb, { STUDIO_SIGNUP_MODE: 'bogus' })).resolves.toBe('invite');
+
+      // Waitlist is closed in invite mode.
+      await expect(
+        joinStudioWaitlist({ db: adminDb, env: {}, caller: APPLICANT, studioName: 'Applicant Studio' })
+      ).rejects.toMatchObject({ code: 'WAITLIST_CLOSED' });
+
+      // Only operators can change the mode or list/decide entries.
+      await expect(setStudioSignupMode({ db: adminDb, env: {}, caller: NON_OPERATOR, mode: 'open' })).rejects.toMatchObject({
+        code: 'NOT_PLATFORM_OPERATOR',
+      });
+      await expect(listStudioWaitlist({ db: adminDb, env: {}, caller: NON_OPERATOR })).rejects.toMatchObject({
+        code: 'NOT_PLATFORM_OPERATOR',
+      });
+      await expect(setStudioSignupMode({ db: adminDb, env: {}, caller: OPERATOR, mode: 'nonsense' })).rejects.toMatchObject({
+        code: 'INVALID_SIGNUP_MODE',
+      });
+      await expect(setStudioSignupMode({ db: adminDb, env: {}, caller: OPERATOR, mode: 'waitlist' })).resolves.toEqual({
+        mode: 'waitlist',
+      });
+      // Stored setting overrides the env fallback.
+      await expect(getStudioSignupMode(adminDb, { STUDIO_SIGNUP_MODE: 'open' })).resolves.toBe('waitlist');
+
+      // Join: validation, normalization, idempotency.
+      await expect(
+        joinStudioWaitlist({ db: adminDb, env: {}, caller: APPLICANT, studioName: ' ' })
+      ).rejects.toMatchObject({ code: 'INVALID_STUDIO_NAME' });
+      await expect(
+        joinStudioWaitlist({ db: adminDb, env: {}, caller: { ...APPLICANT, emailVerified: false }, studioName: 'X Studio' })
+      ).rejects.toMatchObject({ code: 'EMAIL_NOT_VERIFIED' });
+      const joined = await joinStudioWaitlist({
+        db: adminDb,
+        env: {},
+        caller: APPLICANT,
+        studioName: 'Applicant Studio',
+        website: 'applicant.example',
+        message: 'We build sites.',
+      });
+      expect(joined.created).toBe(true);
+      expect(joined.entry).toMatchObject({
+        status: 'pending',
+        email: 'applicant@example.com',
+        website: 'https://applicant.example/',
+      });
+      const rejoined = await joinStudioWaitlist({ db: adminDb, env: {}, caller: APPLICANT, studioName: 'Applicant Studio Ltd' });
+      expect(rejoined.created).toBe(false);
+      expect(rejoined.entry.studioName).toBe('Applicant Studio Ltd');
+
+      // Pending applicant cannot create a workspace yet.
+      await expect(resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: APPLICANT })).resolves.toMatchObject({
+        eligible: false,
+        reason: 'invitation_required',
+        signupMode: 'waitlist',
+        waitlistStatus: 'pending',
+      });
+      await expect(
+        createWorkspaceOnServer({ db: adminDb, env: {}, caller: APPLICANT, workspaceName: 'Too Early', clientRequestId: 'req_wait_early' })
+      ).rejects.toMatchObject({ code: 'STUDIO_INVITATION_REQUIRED' });
+
+      // Operator approves → applicant may create exactly as a studio owner.
+      await joinStudioWaitlist({ db: adminDb, env: {}, caller: DECLINED, studioName: 'Declined Studio' });
+      const listed = await listStudioWaitlist({ db: adminDb, env: {}, caller: OPERATOR });
+      expect(listed.mode).toBe('waitlist');
+      expect(listed.entries.map((e) => e.uid).sort()).toEqual([APPLICANT.uid, DECLINED.uid].sort());
+      await expect(
+        decideStudioWaitlistEntry({ db: adminDb, env: {}, caller: NON_OPERATOR, uid: APPLICANT.uid, decision: 'approve' })
+      ).rejects.toMatchObject({ code: 'NOT_PLATFORM_OPERATOR' });
+      await expect(
+        decideStudioWaitlistEntry({ db: adminDb, env: {}, caller: OPERATOR, uid: 'uid_missing_entry', decision: 'approve' })
+      ).rejects.toMatchObject({ code: 'WAITLIST_ENTRY_NOT_FOUND' });
+      const approved = await decideStudioWaitlistEntry({ db: adminDb, env: {}, caller: OPERATOR, uid: APPLICANT.uid, decision: 'approve' });
+      expect(approved.entry).toMatchObject({ status: 'approved', decidedBy: OPERATOR.uid });
+      await decideStudioWaitlistEntry({ db: adminDb, env: {}, caller: OPERATOR, uid: DECLINED.uid, decision: 'decline' });
+
+      await expect(resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: APPLICANT })).resolves.toMatchObject({
+        eligible: true,
+        reason: 'waitlist_approved',
+      });
+      const created = await createWorkspaceOnServer({
+        db: adminDb,
+        env: {},
+        caller: APPLICANT,
+        workspaceName: 'Applicant Studio',
+        clientRequestId: 'req_wait_approved',
+      });
+      expect(created.workspace.ownerId).toBe(APPLICANT.uid);
+
+      // Declined entries stay declined and cannot re-apply.
+      const declinedRejoin = await joinStudioWaitlist({ db: adminDb, env: {}, caller: DECLINED, studioName: 'Try Again' });
+      expect(declinedRejoin.entry.status).toBe('declined');
+      await expect(resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: DECLINED })).resolves.toMatchObject({
+        eligible: false,
+        waitlistStatus: 'declined',
+      });
+
+      // Open mode: any verified account may create; the owner limit still applies via existing tests.
+      await setStudioSignupMode({ db: adminDb, env: {}, caller: OPERATOR, mode: 'open' });
+      await expect(resolveWorkspaceCreationEligibility({ db: adminDb, env: {}, caller: OPEN_USER })).resolves.toMatchObject({
+        eligible: true,
+        reason: 'open_signup',
+      });
+      await expect(
+        joinStudioWaitlist({ db: adminDb, env: {}, caller: OPEN_USER, studioName: 'Open Studio' })
+      ).rejects.toMatchObject({ code: 'WAITLIST_CLOSED' });
+
+      // Client SDK can never read or write the settings or the waitlist.
+      const applicantDb = authedDb(APPLICANT.uid, 'applicant@example.com', true);
+      const ownerDb = authedDb(UID_OWNER_1, 'owner1@rainbyte.studio', true);
+      await assertFails(getDoc(doc(applicantDb, `studio_waitlist/${APPLICANT.uid}`)));
+      await assertFails(getDocs(collection(ownerDb, 'studio_waitlist')));
+      await assertFails(setDoc(doc(applicantDb, `studio_waitlist/${APPLICANT.uid}`), { status: 'approved' }));
+      await assertFails(getDoc(doc(ownerDb, 'platform_settings/studio_signup')));
+      await assertFails(setDoc(doc(ownerDb, 'platform_settings/studio_signup'), { mode: 'open' }));
     });
 
     it('23. Notification Center v1.0: Enforces recipient-only read/update isolation, cross-workspace isolation, Client Portal role boundaries, immutable fields, and membership revocation', async () => {

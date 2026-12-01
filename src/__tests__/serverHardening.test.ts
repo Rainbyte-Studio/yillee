@@ -147,3 +147,14 @@ describe('toUserSafeFirestoreMessage', () => {
     expect(JSON.stringify({ ...e, message: e.message })).not.toMatch(/@|email|uid/i);
   });
 });
+
+describe('normalizeStudioSignupMode', () => {
+  it('accepts only invite, waitlist and open (case-insensitive)', async () => {
+    const { normalizeStudioSignupMode } = await import('../server/studioSignupService');
+    expect(normalizeStudioSignupMode('invite')).toBe('invite');
+    expect(normalizeStudioSignupMode(' WAITLIST ')).toBe('waitlist');
+    expect(normalizeStudioSignupMode('Open')).toBe('open');
+    expect(normalizeStudioSignupMode('public')).toBeNull();
+    expect(normalizeStudioSignupMode(undefined)).toBeNull();
+  });
+});
