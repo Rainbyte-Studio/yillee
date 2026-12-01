@@ -28,6 +28,8 @@ import {
 import { buildEarlyAccessMailtoUrl } from '../config/appMeta';
 import {
   fetchWorkspaceCreationEligibility,
+  joinStudioWaitlistRecord,
+  type WorkspaceCreationEligibilityResult,
   previewClientInvitationRecord,
   previewStudioInvitationRecord,
   previewWorkspaceMemberInvitationRecord,
@@ -77,27 +79,66 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
 }) => {
   const [step, setStep] = useState<OnboardingStep>('welcome');
 
-  // Closed self-service signup: the backend decides whether this account may create a workspace.
-  const [creationAccess, setCreationAccess] = useState<'checking' | 'allowed' | 'invitation_required' | 'limit_reached'>(
-    'checking'
-  );
-  useEffect(() => {
+  // Studio signup is controlled by the backend (invite | waitlist | open); it decides
+  // whether this account may create a workspace.
+  const [eligibility, setEligibility] = useState<WorkspaceCreationEligibilityResult | null>(null);
+  const [eligibilityChecked, setEligibilityChecked] = useState(false);
+  const loadEligibility = React.useCallback(() => {
     let cancelled = false;
     fetchWorkspaceCreationEligibility(user)
       .then((result) => {
-        if (cancelled) return;
-        if (result.eligible) setCreationAccess('allowed');
-        else setCreationAccess(result.reason === 'owner_limit_reached' ? 'limit_reached' : 'invitation_required');
+        if (!cancelled) setEligibility(result);
       })
       .catch(() => {
-        // If the check itself fails, fall back to the invitation path; the server still enforces eligibility.
-        if (!cancelled) setCreationAccess('invitation_required');
+        // If the check fails, fall back to the invitation path; the server still enforces eligibility.
+        if (!cancelled) setEligibility(null);
+      })
+      .finally(() => {
+        if (!cancelled) setEligibilityChecked(true);
       });
     return () => {
       cancelled = true;
     };
   }, [user]);
+  useEffect(() => loadEligibility(), [loadEligibility]);
+  const creationAccess: 'checking' | 'allowed' | 'limit_reached' | 'waitlist' | 'invitation_required' = !eligibilityChecked
+    ? 'checking'
+    : eligibility?.eligible
+      ? 'allowed'
+      : eligibility?.reason === 'owner_limit_reached'
+        ? 'limit_reached'
+        : eligibility?.signupMode === 'waitlist'
+          ? 'waitlist'
+          : 'invitation_required';
   const canCreateWorkspace = creationAccess === 'allowed';
+
+  // Waitlist request form
+  const [waitlistStudioName, setWaitlistStudioName] = useState('');
+  const [waitlistWebsite, setWaitlistWebsite] = useState('');
+  const [waitlistMessage, setWaitlistMessage] = useState('');
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+  const [waitlistError, setWaitlistError] = useState<string | null>(null);
+  const handleWaitlistSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWaitlistError(null);
+    if (waitlistStudioName.trim().length < 2) {
+      setWaitlistError('Please enter your studio or company name.');
+      return;
+    }
+    setWaitlistSubmitting(true);
+    try {
+      const { entry } = await joinStudioWaitlistRecord(user, {
+        studioName: waitlistStudioName.trim(),
+        website: waitlistWebsite.trim() || undefined,
+        message: waitlistMessage.trim() || undefined,
+      });
+      setEligibility((prev) => (prev ? { ...prev, waitlistStatus: entry.status } : prev));
+    } catch (err: unknown) {
+      setWaitlistError(err instanceof Error ? err.message : 'Could not send your request. Please try again.');
+    } finally {
+      setWaitlistSubmitting(false);
+    }
+  };
 
   // Workspace creation state
   const [workspaceName, setWorkspaceName] = useState('');
@@ -385,6 +426,8 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                   <div className="w-10 h-10 rounded-lg bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 flex items-center justify-center shrink-0">
                     {creationAccess === 'checking' ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : creationAccess === 'waitlist' && eligibility?.waitlistStatus === 'pending' ? (
+                      <CheckCircle2 className="w-5 h-5" />
                     ) : (
                       <Lock className="w-5 h-5" />
                     )}
@@ -395,25 +438,125 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                         ? 'Checking studio access…'
                         : creationAccess === 'limit_reached'
                           ? 'Workspace limit reached'
-                          : 'Studio sign-up is invitation-only'}
+                          : creationAccess === 'waitlist'
+                            ? eligibility?.waitlistStatus === 'pending'
+                              ? 'Request received'
+                              : eligibility?.waitlistStatus === 'declined'
+                                ? 'Request not approved'
+                                : 'Request early access'
+                            : 'Studio sign-up is invitation-only'}
                     </span>
-                    {creationAccess !== 'checking' && (
+                    {creationAccess === 'limit_reached' && (
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                        You already own the maximum number of workspaces for your account.
+                      </p>
+                    )}
+                    {creationAccess === 'invitation_required' && (
                       <>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
-                          {creationAccess === 'limit_reached'
-                            ? 'You already own the maximum number of workspaces for your account.'
-                            : 'Yillee is in early access. Open the studio invitation link you received, enter it below, or request early access.'}
+                          Yillee is in early access. Open the studio invitation link you received, enter it below, or request early access.
                         </p>
-                        {creationAccess === 'invitation_required' && (
-                          <a
-                            href={buildEarlyAccessMailtoUrl()}
-                            className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-[#111114] dark:text-[#F5F5F7] underline underline-offset-2"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>Request early access</span>
-                          </a>
-                        )}
+                        <a
+                          href={buildEarlyAccessMailtoUrl()}
+                          className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-[#111114] dark:text-[#F5F5F7] underline underline-offset-2"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Request early access</span>
+                        </a>
                       </>
+                    )}
+                    {creationAccess === 'waitlist' && eligibility?.waitlistStatus === 'pending' && (
+                      <div className="mt-1 space-y-2">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                          Thanks — we review requests in small batches. Once approved, you can create your studio workspace right here.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEligibilityChecked(false);
+                            loadEligibility();
+                          }}
+                          className="text-xs font-medium text-[#111114] dark:text-[#F5F5F7] underline underline-offset-2"
+                        >
+                          Check status
+                        </button>
+                      </div>
+                    )}
+                    {creationAccess === 'waitlist' && eligibility?.waitlistStatus === 'declined' && (
+                      <>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                          We can&apos;t offer a studio workspace right now. If you think this is a mistake, contact us.
+                        </p>
+                        <a
+                          href={buildEarlyAccessMailtoUrl()}
+                          className="inline-flex items-center gap-1.5 mt-2 text-xs font-medium text-[#111114] dark:text-[#F5F5F7] underline underline-offset-2"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Contact us</span>
+                        </a>
+                      </>
+                    )}
+                    {creationAccess === 'waitlist' && (eligibility?.waitlistStatus ?? 'none') === 'none' && (
+                      <form onSubmit={handleWaitlistSubmit} className="mt-3 space-y-3">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                          Tell us a little about your studio. We open access in small batches.
+                        </p>
+                        {waitlistError && (
+                          <div className="p-2.5 text-xs rounded-lg border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
+                            {waitlistError}
+                          </div>
+                        )}
+                        <div>
+                          <label htmlFor="waitlist-studio" className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Studio or company name
+                          </label>
+                          <input
+                            id="waitlist-studio"
+                            type="text"
+                            required
+                            maxLength={120}
+                            value={waitlistStudioName}
+                            onChange={(e) => setWaitlistStudioName(e.target.value)}
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-solid)] text-[#111114] dark:text-[#F5F5F7]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="waitlist-website" className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            Website (optional)
+                          </label>
+                          <input
+                            id="waitlist-website"
+                            type="text"
+                            inputMode="url"
+                            maxLength={200}
+                            placeholder="studio.com"
+                            value={waitlistWebsite}
+                            onChange={(e) => setWaitlistWebsite(e.target.value)}
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-solid)] text-[#111114] dark:text-[#F5F5F7]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="waitlist-message" className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                            What would you use Yillee for? (optional)
+                          </label>
+                          <textarea
+                            id="waitlist-message"
+                            rows={3}
+                            maxLength={500}
+                            value={waitlistMessage}
+                            onChange={(e) => setWaitlistMessage(e.target.value)}
+                            className="w-full px-3 py-2 text-xs rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-solid)] text-[#111114] dark:text-[#F5F5F7] resize-none"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={waitlistSubmitting}
+                          className="w-full py-2 px-3 text-xs font-semibold rounded-lg yille-btn-primary inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                        >
+                          {waitlistSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          <span>Request access</span>
+                        </button>
+                      </form>
                     )}
                   </div>
                 </div>

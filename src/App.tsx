@@ -94,6 +94,7 @@ import {
   EmailVerificationPendingScreen,
 } from './components/AuthenticationViews';
 import { OnboardingView } from './components/OnboardingView';
+import { StudioAccessAdminModal } from './components/StudioAccessAdminModal';
 import {
   NotificationCenterBell,
   NotificationsPageView,
@@ -475,6 +476,7 @@ function YilleShell() {
     operatorAllowlistConfigured: boolean;
   } | null>(null);
   const [issueStudioInviteModalOpen, setIssueStudioInviteModalOpen] = useState(false);
+  const [studioAccessModalOpen, setStudioAccessModalOpen] = useState(false);
   const [helpMenuOpen, setHelpMenuOpen] = useState(false);
   const [copiedSupportEmail, setCopiedSupportEmail] = useState(false);
   const [copiedAppDetails, setCopiedAppDetails] = useState(false);
@@ -1745,6 +1747,17 @@ function YilleShell() {
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Issue Studio Invitation</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceDropdownOpen(false);
+                        setStudioAccessModalOpen(true);
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-medium yille-link hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 rounded-lg flex items-center gap-1.5"
+                    >
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>Studio Access &amp; Waitlist</span>
                     </button>
                   </div>
                 )}
@@ -3178,6 +3191,10 @@ function YilleShell() {
           user={user}
           onClose={() => setIssueStudioInviteModalOpen(false)}
         />
+      )}
+
+      {studioAccessModalOpen && operatorStatus?.authorized && (
+        <StudioAccessAdminModal user={user} onClose={() => setStudioAccessModalOpen(false)} />
       )}
 
       {clientModalState.open && activeWorkspace && (

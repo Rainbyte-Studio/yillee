@@ -387,17 +387,39 @@ export async function syncUserProfileIdentity(params: {
   }
 }
 
+export type StudioSignupMode = 'invite' | 'waitlist' | 'open';
+export type StudioWaitlistStatus = 'pending' | 'approved' | 'declined';
+
+export interface StudioWaitlistEntryRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  studioName: string;
+  website: string;
+  message: string;
+  status: StudioWaitlistStatus;
+  createdAt: string;
+  updatedAt: string;
+  decidedAt?: string;
+  decidedBy?: string;
+}
+
 export interface WorkspaceCreationEligibilityResult {
   eligible: boolean;
   reason:
     | 'platform_operator'
     | 'existing_owner'
+    | 'open_signup'
+    | 'waitlist_approved'
     | 'invitation_required'
     | 'owner_limit_reached'
     | 'email_not_verified'
     | 'unauthenticated';
   ownedWorkspaceCount: number;
   maxOwnedWorkspaces: number;
+  signupMode: StudioSignupMode;
+  waitlistStatus: StudioWaitlistStatus | 'none';
+  isPlatformOperator: boolean;
 }
 
 /**
@@ -415,6 +437,57 @@ export async function fetchWorkspaceCreationEligibility(user: User): Promise<Wor
     throw new Error(payload?.error || 'Could not check workspace eligibility.');
   }
   return payload as WorkspaceCreationEligibilityResult;
+}
+
+async function callStudioSignupApi<T>(user: User, path: string, init?: { method?: 'GET' | 'POST'; body?: unknown }): Promise<T> {
+  const idToken = await user.getIdToken();
+  const response = await fetch(path, {
+    method: init?.method || 'GET',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const err = new Error(payload?.error || 'Request failed. Please try again.') as Error & { code?: string };
+    err.code = payload?.code;
+    throw err;
+  }
+  return payload as T;
+}
+
+/** Signed-in user requests early access (only while the signup mode is `waitlist`). */
+export function joinStudioWaitlistRecord(
+  user: User,
+  details: { studioName: string; website?: string; message?: string }
+): Promise<{ entry: StudioWaitlistEntryRecord; created: boolean }> {
+  return callStudioSignupApi(user, '/api/studio-signup/waitlist/join', { method: 'POST', body: details });
+}
+
+/** Platform operator: current signup mode and waitlist entries. */
+export function fetchStudioSignupAdminRecord(
+  user: User
+): Promise<{ mode: StudioSignupMode; entries: StudioWaitlistEntryRecord[] }> {
+  return callStudioSignupApi(user, '/api/platform/studio-signup');
+}
+
+/** Platform operator: switch the studio signup mode. */
+export function setStudioSignupModeRecord(user: User, mode: StudioSignupMode): Promise<{ mode: StudioSignupMode }> {
+  return callStudioSignupApi(user, '/api/platform/studio-signup/mode', { method: 'POST', body: { mode } });
+}
+
+/** Platform operator: approve or decline a waitlist request. */
+export function decideStudioWaitlistEntryRecord(
+  user: User,
+  uid: string,
+  decision: 'approve' | 'decline'
+): Promise<{ entry: StudioWaitlistEntryRecord }> {
+  return callStudioSignupApi(user, '/api/platform/studio-signup/waitlist/decide', {
+    method: 'POST',
+    body: { uid, decision },
+  });
 }
 
 export async function createWorkspaceViaBackend(params: {

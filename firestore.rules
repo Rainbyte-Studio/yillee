@@ -1077,6 +1077,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Studio signup mode & early-access waitlist (Admin SDK / server endpoints only)
+    match /platform_settings/{settingId} {
+      allow read, write: if false;
+    }
+    match /studio_waitlist/{entryUid} {
+      allow read, write: if false;
+    }
+
     // 2. User Memberships Index (allows user to list their own memberships securely)
     match /user_memberships/{membershipId} {
       allow get: if isVerified() && isValidId(membershipId) && (existing().userId == request.auth.uid || isWorkspaceOwner(existing().workspaceId));
