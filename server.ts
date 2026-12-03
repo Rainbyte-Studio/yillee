@@ -32,6 +32,7 @@ import {
 } from './src/server/workspaceProvisioningService.ts';
 import {
   decideStudioWaitlistEntry,
+  getStudioSignupMode,
   joinStudioWaitlist,
   listStudioWaitlist,
   setStudioSignupMode,
@@ -711,6 +712,16 @@ export function createInvitationApiRouter(
         res.status(classified.statusCode).json({ error: classified.error, code: classified.code });
       }
     };
+
+  // GET /api/studio-signup/mode — public: how new studios can join (invite | waitlist | open).
+  // Only the mode is returned, so the sign-up screen can explain the private beta before
+  // someone creates an account. Waitlist entries and operator data stay private.
+  router.get(
+    '/studio-signup/mode',
+    handleSignupRoute('Studio signup mode', async (_req, ctx) => ({
+      mode: await getStudioSignupMode(ctx.db, customEnv),
+    }))
+  );
 
   // POST /api/studio-signup/waitlist/join — signed-in user requests early access (waitlist mode only).
   router.post(
