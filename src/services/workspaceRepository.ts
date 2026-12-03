@@ -458,6 +458,21 @@ async function callStudioSignupApi<T>(user: User, path: string, init?: { method?
   return payload as T;
 }
 
+/**
+ * Public: how new studios can join right now. Falls back to `invite` (the most
+ * restrictive mode) if the mode cannot be loaded.
+ */
+export async function fetchStudioSignupMode(): Promise<StudioSignupMode> {
+  try {
+    const response = await fetch('/api/studio-signup/mode');
+    const payload = await response.json().catch(() => ({}));
+    const mode = payload?.mode;
+    return mode === 'waitlist' || mode === 'open' || mode === 'invite' ? mode : 'invite';
+  } catch {
+    return 'invite';
+  }
+}
+
 /** Signed-in user requests early access (only while the signup mode is `waitlist`). */
 export function joinStudioWaitlistRecord(
   user: User,

@@ -231,6 +231,49 @@ describe('rate limiting', () => {
   });
 });
 
+describe('public studio signup mode', () => {
+  const serve = async (stored: string | null, env: NodeJS.ProcessEnv = {}) => {
+    const { createInvitationApiRouter } = await import('../../server');
+    const app = express();
+    const fakeDb = {
+      doc: () => ({
+        get: async () => ({ exists: stored !== null, data: () => ({ mode: stored }) }),
+      }),
+    } as unknown as import('firebase-admin/firestore').Firestore;
+    const rejectToken = async () => {
+      throw new Error('not used');
+    };
+    app.use('/api', createInvitationApiRouter(fakeDb, undefined, rejectToken, env));
+    return new Promise<Server>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+  };
+  const getMode = async (srv: Server) => {
+    const res = await fetch(`http://127.0.0.1:${(srv.address() as AddressInfo).port}/api/studio-signup/mode`);
+    return { status: res.status, body: await res.json() };
+  };
+
+  it('returns the stored mode without authentication, and nothing else', async () => {
+    const srv = await serve('waitlist');
+    try {
+      const { status, body } = await getMode(srv);
+      expect(status).toBe(200);
+      expect(body).toEqual({ mode: 'waitlist' });
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  });
+
+  it('defaults to invite when nothing is configured', async () => {
+    const srv = await serve(null);
+    try {
+      expect((await getMode(srv)).body).toEqual({ mode: 'invite' });
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
+    }
+  });
+});
+
 describe('CSP report-only', () => {
   it('sends the report-only policy alongside the enforced frame-ancestors policy', async () => {
     const { CSP_REPORT_ONLY_POLICY } = await import('../../server');

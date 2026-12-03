@@ -23,6 +23,7 @@ import {
 import { OFFICIAL_MARKETING_URL } from '../config/appMeta';
 import { ThemePreference } from '../types/domain';
 import { YilleWordmark } from './YilleWordmark';
+import { fetchStudioSignupMode, type StudioSignupMode } from '../services/workspaceRepository';
 
 export function AuthenticationCard(props: {
   pendingStudioInvite?: boolean;
@@ -52,6 +53,20 @@ export function AuthenticationCard(props: {
   const [resetSuccess, setResetSuccess] = useState(false);
 
   const activeError = authError || globalError;
+
+  // Private beta notice for people registering without an invitation.
+  const [signupMode, setSignupMode] = useState<StudioSignupMode | null>(null);
+  const hasInvite = Boolean(props.pendingStudioInvite || props.pendingMemberInvite || props.pendingPortalInvite);
+  useEffect(() => {
+    if (authMode !== 'register' || hasInvite || signupMode !== null) return;
+    let cancelled = false;
+    fetchStudioSignupMode().then((mode) => {
+      if (!cancelled) setSignupMode(mode);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authMode, hasInvite, signupMode]);
 
   const handleModeSwitch = (mode: 'login' | 'register' | 'forgot_password') => {
     setAuthMode(mode);
@@ -315,6 +330,19 @@ export function AuthenticationCard(props: {
       )}
 
       {/* REGISTRATION FORM */}
+      {authMode === 'register' && !hasInvite && signupMode !== null && signupMode !== 'open' && (
+        <div
+          role="note"
+          className="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-[var(--border-subtle)] text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed"
+        >
+          <span className="font-semibold text-[#17181B] dark:text-[#F5F5F7]">Private beta. </span>
+          {signupMode === 'waitlist'
+            ? 'New studios join the waitlist: create your account, then request access during setup. We will review it and open your workspace once approved.'
+            : 'New studios join by invitation only for now.'}{' '}
+          Invited team members and clients can sign up right away.
+        </div>
+      )}
+
       {authMode === 'register' && (
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
