@@ -42,10 +42,10 @@ Waitlist entries live in `studio_waitlist/{uid}` (Admin SDK only; client access 
 
 | Date | Change | Evidence |
 |---|---|---|
-| 2026-12-03 | PR #7 (`c2998a5`): public mode endpoint + sign-up notice | tsc, vitest (202 passed, 28 emulator tests skipped locally), build; GitHub Actions `verify` success. Merged; deploy pending (owner) |
+| 2026-12-03 | PR #7 (`c2998a5`): public mode endpoint + sign-up notice | tsc, vitest (202 passed, 28 emulator tests skipped locally), build; GitHub Actions `verify` success. Merged; deployed and verified live 2026-12-03 (`GET /api/studio-signup/mode` → `waitlist`, bundle `index-O7GRpa0y.js`) |
 
 ## Open items
 
-- After deploy, confirm **Waitlist** is selected in Studio Access & Waitlist and that the sign-up screen shows the waitlist note.
+- ~~After deploy, confirm Waitlist mode~~ — done 2026-12-03 (live endpoint returns `waitlist`).
 - Optional: notify approved users automatically (currently manual).
 - Optional: deep link to the register form (e.g. `?mode=register`) so "Join the waitlist" opens sign-up directly.

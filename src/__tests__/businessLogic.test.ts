@@ -767,7 +767,7 @@ describe('Yillee Core Business Logic & Validation Suite', () => {
   describe('10. About Yillee diagnostics copy safety and metadata integrity', () => {
     it('exports centralized build-time version, internal routes, and formats strictly safe diagnostics', () => {
       expect(YILLE_APP_META.productName).toBe('Yillee');
-      expect(YILLE_APP_META.version).toBe('0.2.0');
+      expect(YILLE_APP_META.version).toBe('0.3.0');
       expect(YILLE_APP_META.releaseChannel).toBe('Beta');
       expect(YILLE_APP_META.creatorAttribution).toBe('Built by Rainbyte Studio');
       expect(YILLE_APP_META.country).toBe('Greece');
@@ -782,7 +782,7 @@ describe('Yillee Core Business Logic & Validation Suite', () => {
       });
 
       expect(copied).toContain('Product: Yillee');
-      expect(copied).toContain('Version: 0.2.0');
+      expect(copied).toContain('Version: 0.3.0');
       expect(copied).toContain('Release channel: Beta');
       expect(copied).toContain(`Build: ${YILLE_APP_META.buildId} (${YILLE_APP_META.buildTimestampISO})`);
       expect(copied).toContain('Browser: Chrome 131');

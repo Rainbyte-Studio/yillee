@@ -46,12 +46,12 @@ export const YILLE_APP_META: YilleAppMeta = {
   version:
     typeof __YILLE_APP_VERSION__ !== 'undefined' && __YILLE_APP_VERSION__
       ? __YILLE_APP_VERSION__
-      : '0.2.0',
+      : '0.3.0',
   releaseChannel: normalizedChannel,
   buildId:
     typeof __YILLE_BUILD_ID__ !== 'undefined' && __YILLE_BUILD_ID__
       ? __YILLE_BUILD_ID__
-      : 'yille-0.2.0-rc1',
+      : 'yille-0.3.0-dev',
   buildTimestampISO:
     typeof __YILLE_BUILD_TIMESTAMP__ !== 'undefined' && __YILLE_BUILD_TIMESTAMP__
       ? __YILLE_BUILD_TIMESTAMP__
