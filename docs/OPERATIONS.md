@@ -7,7 +7,8 @@ Last verified: 2026-12-03 (main `1c5efb1`). Keep secrets, tokens and customer da
 | Piece | Location |
 |---|---|
 | App (Express + built SPA) | Cloud Run service `yillee`, region `us-west1`, project `gen-lang-client-0745142337`, deployed **from AI Studio** (applet `cc5e9d77-8fc2-4d44-9d66-6d8be37ccead`) |
-| Public URLs | https://app.yillee.com (canonical), https://yille-app.ai.studio |
+| Domains | **yillee.com** = marketing website (not served by this repo) · **app.yillee.com** = the app (canonical; `OFFICIAL_MARKETING_URL` / `OFFICIAL_APP_URL` in `src/config/appMeta.ts`) |
+| Other app URLs | https://yille-app.ai.studio (AI Studio free URL) and the Cloud Run `*.run.app` URL — never used in links the server generates |
 | Database | Firestore **named** database `ai-studio-cc5e9d77-8fc2-4d44-9d66-6d8be37ccead` (Blaze plan; "AI shared quota") |
 | Auth | Firebase Authentication (Google + email/password) |
 | Source of truth | GitHub `Rainbyte-Studio/yillee`, branch `main` (AI Studio syncs from it) |
