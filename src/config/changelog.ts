@@ -12,6 +12,20 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.0',
+    channel: 'Beta',
+    date: '2026-12-03',
+    summary: 'Stability and security hardening, private beta waitlist, and faster loading.',
+    highlights: [
+      'Deep links such as /privacy and /terms now open correctly after a page refresh, and unknown API paths return a clear error.',
+      'New studios join through invitation or the private beta waitlist; platform operators approve requests from Studio Access & Waitlist.',
+      'Client portal settings are visible only to workspace members and clients with an active portal membership.',
+      'Error messages no longer show internal identifiers, and request limits protect sign-up and invitation flows.',
+      'Large sections load on demand, so the app starts faster.',
+      'Added security headers, App Check, daily backups and uptime monitoring.',
+    ],
+  },
+  {
     version: '0.2.0',
     channel: 'Beta',
     date: '2026-11-03',

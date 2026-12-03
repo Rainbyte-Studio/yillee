@@ -8,8 +8,10 @@ import {defineConfig} from 'vite';
 const pkgPath = path.resolve(process.cwd(), 'package.json');
 const pkgJson = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { version?: string };
 
-const BUILD_TIMESTAMP_ISO =
-  process.env.BUILD_TIMESTAMP_ISO || fs.statSync(pkgPath).mtime.toISOString();
+// Build time of this bundle. Previously derived from package.json's mtime, which did not
+// change between AI Studio publishes, so About/diagnostics showed a stale build time and
+// build ID. Override with BUILD_TIMESTAMP_ISO for reproducible builds.
+const BUILD_TIMESTAMP_ISO = process.env.BUILD_TIMESTAMP_ISO || new Date().toISOString();
 const BUILD_VERSION = pkgJson.version || '0.1.0';
 const BUILD_RELEASE_CHANNEL = 'Beta';
 const BUILD_ID = `yille-${BUILD_VERSION}-${crypto
