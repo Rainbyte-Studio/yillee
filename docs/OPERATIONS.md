@@ -1,6 +1,6 @@
 # Yillee — Operations runbook
 
-Last verified: 2026-12-03 (main `1c5efb1`). Keep secrets, tokens and customer data out of this file.
+Last verified: 2026-12-03 (main `1c5efb1`). Versioning rules: `docs/VERSIONING.md`. Keep secrets, tokens and customer data out of this file.
 
 ## 1. Where things run
 
@@ -17,12 +17,13 @@ Last verified: 2026-12-03 (main `1c5efb1`). Keep secrets, tokens and customer da
 
 ## 2. Release procedure
 
-1. Open a PR against `main`. CI (`.github/workflows/ci-verification.yml`) must pass: typecheck, rules lint, unit + Firestore emulator tests, production build, production server start smoke test.
+1. Open a PR against `main` with a version bump (`npm run release:bump`, see `docs/VERSIONING.md`). CI (`.github/workflows/ci-verification.yml`) must pass: typecheck, rules lint, unit + Firestore emulator tests, production build, production server start smoke test.
 2. Merge.
 3. **App:** AI Studio → applet → GitHub panel → *Pull changes to Google AI Studio* → *Publish* → *Republish* → *Continue with free URL* (keep `yille-app`) → *Publish your app*. Wait for "published" (≈1–2 min).
 4. **Firestore rules — only if `firestore.rules` changed. AI Studio Republish does NOT deploy rules.** Firebase console → Firestore → select the named DB → *Security* → replace the editor content with `firestore.rules` from the merged commit, check it is identical, *Publish*. Previous versions stay in the history list for rollback.
    - Order when app and rules depend on each other: follow the PR's "Deploy notes". Default: app first, then rules.
 5. **Verify live:**
+   - `GET https://app.yillee.com/api/version` shows the merged version (and build time of this deploy).
    - `https://app.yillee.com/privacy` and another deep link return the app (not "Cannot GET").
    - `GET /api/does-not-exist` → 404 JSON.
    - New routes/strings from the PR are present in the served bundle.

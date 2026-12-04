@@ -1,7 +1,7 @@
 {
   "name": "yillee",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "release:bump": "node scripts/version.mjs bump",
+    "release:check": "node scripts/version.mjs check",
+    "release:changelog": "node scripts/version.mjs changelog",
     "test": "vitest run",
     "test:emulator": "firebase emulators:exec --only firestore --project demo-yillee-test \"npx vitest run\""
   },

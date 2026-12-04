@@ -305,7 +305,7 @@ export const YILLE_TERMS_SECTIONS: PolicySection[] = [
     heading: '7. Third-Party Infrastructure and Beta Service Changes',
     paragraphs: [
       'Yillee depends on third-party infrastructure, including Google Firebase (Authentication and Cloud Firestore) and Google Fonts. Continued availability of authentication and data persistence depends on the operation of those services.',
-      'Because Yillee is currently in Beta (v0.2.0), Rainbyte Studio may update, refine, or change features, user interface components, or workspace limits as the product evolves. Commercial pricing, trial durations, refund policies, automatic subscription renewal terms, liability limitations, and governing law / dispute resolution terms have not yet been established and will be published before paid commercial plans are introduced.',
+      'Because Yillee is currently in Beta, Rainbyte Studio may update, refine, or change features, user interface components, or workspace limits as the product evolves. Commercial pricing, trial durations, refund policies, automatic subscription renewal terms, liability limitations, and governing law / dispute resolution terms have not yet been established and will be published before paid commercial plans are introduced.',
     ],
   },
   {

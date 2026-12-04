@@ -30,6 +30,21 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Every change merged to main must carry a new version (docs/VERSIONING.md):
+      # package.json, src/config/changelog.ts and CHANGELOG.md must agree, and the version
+      # must be higher than on the base branch (PR) or the previous main commit (push).
+      - name: Version and changelog check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+            node scripts/version.mjs check --base "origin/${{ github.base_ref }}"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --no-tags --depth=1 origin "${{ github.event.before }}"
+            node scripts/version.mjs check --base "${{ github.event.before }}"
+          else
+            node scripts/version.mjs check
+          fi
+
       - name: TypeScript typecheck
         run: npm run lint
 
@@ -57,6 +72,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/privacy)" = "200"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3456/api/does-not-exist)" = "404"
+          curl -fsS http://127.0.0.1:3456/api/version | grep -q "\"version\":\"$(node -p "require('./package.json').version")\""
           kill $SERVER_PID
         env:
           CI: 'true'

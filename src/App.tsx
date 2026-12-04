@@ -1887,6 +1887,7 @@ function YilleShell() {
                 className="w-full px-2.5 py-1.5 rounded-lg text-left hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between text-zinc-700 dark:text-zinc-200"
               >
                 <span>About Yillee</span>
+                <span className="font-mono text-[11px] text-zinc-400 tabular-nums">v{APP_VERSION}</span>
               </button>
               <a
                 href={`mailto:${OFFICIAL_SUPPORT_EMAIL}`}
