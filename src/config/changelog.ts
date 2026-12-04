@@ -12,6 +12,17 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.1',
+    channel: 'Beta',
+    date: '2026-12-04',
+    summary: 'Every update now has its own version number.',
+    highlights: [
+      'Each change to Yillee gets a new version, listed here with its release notes.',
+      'The current version is shown in the Help menu next to About Yillee.',
+      'What’s new shows the five latest releases, with an option to see all of them.',
+    ],
+  },
+  {
     version: '0.3.0',
     channel: 'Beta',
     date: '2026-12-03',

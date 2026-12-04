@@ -38,6 +38,9 @@ import {
   formatBuildTimestamp,
 } from '../config/appMeta';
 import { YILLE_CHANGELOG } from '../config/changelog';
+
+/** Releases listed in About → What's new before "Show all". */
+const RECENT_RELEASES_SHOWN = 5;
 import { PublicPageRoute } from '../config/legalAndSupportContent';
 import {
   countWorkspaceNotificationOverrides,
@@ -390,6 +393,10 @@ export function SettingsView({
 
   // About Yille states
   const [techDetailsExpanded, setTechDetailsExpanded] = useState(false);
+  const [showAllReleases, setShowAllReleases] = useState(false);
+  const visibleReleases = showAllReleases
+    ? YILLE_CHANGELOG
+    : YILLE_CHANGELOG.slice(0, RECENT_RELEASES_SHOWN);
   const [copyFeedback, setCopyFeedback] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   // Client Portal Settings state
@@ -1103,7 +1110,7 @@ export function SettingsView({
             </div>
 
             <div className="divide-y divide-[var(--border-subtle)]">
-              {YILLE_CHANGELOG.map((release) => (
+              {visibleReleases.map((release) => (
                 <div key={release.version} className="py-4 first:pt-0 last:pb-0 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1129,6 +1136,17 @@ export function SettingsView({
                 </div>
               ))}
             </div>
+            {YILLE_CHANGELOG.length > RECENT_RELEASES_SHOWN && (
+              <button
+                type="button"
+                onClick={() => setShowAllReleases((value) => !value)}
+                className="text-xs font-medium yille-link"
+              >
+                {showAllReleases
+                  ? 'Show recent releases only'
+                  : `Show all ${YILLE_CHANGELOG.length} releases`}
+              </button>
+            )}
           </section>
 
           {/* 3. Support & Feedback */}

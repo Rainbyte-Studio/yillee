@@ -1,3 +1,5 @@
+import { YILLE_CHANGELOG } from './changelog.ts';
+
 export const OFFICIAL_MARKETING_URL = 'https://yillee.com';
 export const OFFICIAL_APP_URL = 'https://app.yillee.com';
 export const OFFICIAL_SUPPORT_EMAIL = 'help@rainbyte.studio';
@@ -19,6 +21,10 @@ export interface YilleAppMeta {
   privacyPath: '/privacy';
   termsPath: '/terms';
 }
+
+// Fallback when the bundler did not inject build metadata (tests, tooling): the newest
+// changelog entry, which `scripts/version.mjs check` keeps equal to package.json.
+const LATEST_CHANGELOG_VERSION = YILLE_CHANGELOG[0]?.version ?? '0.0.0';
 
 declare const __YILLE_APP_VERSION__: string | undefined;
 declare const __YILLE_RELEASE_CHANNEL__: string | undefined;
@@ -46,12 +52,12 @@ export const YILLE_APP_META: YilleAppMeta = {
   version:
     typeof __YILLE_APP_VERSION__ !== 'undefined' && __YILLE_APP_VERSION__
       ? __YILLE_APP_VERSION__
-      : '0.3.0',
+      : LATEST_CHANGELOG_VERSION,
   releaseChannel: normalizedChannel,
   buildId:
     typeof __YILLE_BUILD_ID__ !== 'undefined' && __YILLE_BUILD_ID__
       ? __YILLE_BUILD_ID__
-      : 'yille-0.3.0-dev',
+      : `yillee-${LATEST_CHANGELOG_VERSION}+dev`,
   buildTimestampISO:
     typeof __YILLE_BUILD_TIMESTAMP__ !== 'undefined' && __YILLE_BUILD_TIMESTAMP__
       ? __YILLE_BUILD_TIMESTAMP__

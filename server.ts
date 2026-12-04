@@ -20,6 +20,7 @@ import {
   type VerifiedOperatorIdentity,
 } from './src/server/studioInvitationService.ts';
 import { decideChangeRequestProposalOnServer } from './src/server/changeRequestService.ts';
+import { readServerVersionInfo } from './src/server/versionInfo.ts';
 import {
   API_RATE_LIMITS,
   FixedWindowRateLimiter,
@@ -1248,6 +1249,13 @@ async function startServer() {
   if (integrationEnv.some((name) => process.env[name]?.trim())) {
     validateRainbyteWebhookConfig(process.env);
   }
+  // GET /api/version — public, no secrets: which release is running (deploy verification).
+  const versionInfo = readServerVersionInfo(process.cwd(), process.env.NODE_ENV === 'production');
+  console.log(`Yillee ${versionInfo.version} (${versionInfo.buildId ?? 'dev build'})`);
+  app.get('/api/version', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(versionInfo);
+  });
   app.use('/api', createInvitationApiRouter());
 
   if (process.env.NODE_ENV !== 'production') {
