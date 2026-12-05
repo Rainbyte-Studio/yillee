@@ -797,6 +797,13 @@ export function LeadsView({
                     </span>
                   )}
                 </div>
+                {activeLead.source === 'rainbyte_inquiry' && (
+                  <div className="text-[11px] text-zinc-500">
+                    {activeLead.rawPayloadMetadata?.marketingConsent?.granted
+                      ? `Opted in to studio news on ${new Date(activeLead.rawPayloadMetadata.marketingConsent.recordedAt).toLocaleDateString()}${activeLead.rawPayloadMetadata.marketingConsent.consentVersion ? ` (consent ${activeLead.rawPayloadMetadata.marketingConsent.consentVersion})` : ''}`
+                      : 'No opt-in to studio news recorded'}
+                  </div>
+                )}
                 {activeLead.rawPayloadMetadata?.desiredOutcomes && (
                   <div className="text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap">
                     <div className="font-semibold">Desired outcomes</div>

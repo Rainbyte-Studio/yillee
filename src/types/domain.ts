@@ -1609,6 +1609,12 @@ export type ManualLeadChannel =
   | 'social_media'
   | 'other';
 
+export interface LeadMarketingConsent {
+  granted: true;
+  consentVersion?: string;
+  recordedAt: string;
+}
+
 export interface LeadRawMetadata {
   receivedAt: string;
   submittedAt?: string;
@@ -1617,6 +1623,8 @@ export interface LeadRawMetadata {
   referenceProjectId?: string;
   desiredOutcomes?: string;
   inquiryFingerprint?: string;
+  /** Opt-in to studio news given on the website form; absent means not given. */
+  marketingConsent?: LeadMarketingConsent;
   clientIp?: string;
   userAgent?: string;
   referer?: string;

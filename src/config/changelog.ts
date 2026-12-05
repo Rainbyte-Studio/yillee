@@ -12,6 +12,15 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.2',
+    channel: 'Beta',
+    date: '2026-12-05',
+    summary: 'Website leads show whether the visitor opted in to studio news.',
+    highlights: [
+      'Leads received from the website inquiry form show whether the visitor opted in to studio news, with the date and consent version.',
+    ],
+  },
+  {
     version: '0.3.1',
     channel: 'Beta',
     date: '2026-12-04',

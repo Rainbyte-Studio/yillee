@@ -577,4 +577,40 @@ describe('Rainbyte Studio -> Yillee CRM Inquiry Webhook Integration Suite', () =
     }
   });
 
+  it('records an explicit studio-news opt-in without changing duplicate detection', async () => {
+    const send = async (body: Record<string, unknown>, key: string) => {
+      const rawBody = JSON.stringify(body);
+      const nowMs = Date.now();
+      const timestamp = String(nowMs);
+      return processRainbyteInquiryWebhook({
+        db: mockDb as any,
+        rawBody,
+        env: testEnv,
+        nowMs,
+        headers: {
+          authorization: `Bearer ${TEST_API_KEY}`,
+          'x-rainbyte-signature': computeRainbyteWebhookSignature(TEST_SECRET, timestamp, rawBody),
+          'x-rainbyte-timestamp': timestamp,
+          'x-idempotency-key': key,
+          'x-rainbyte-inquiry-id': String(body.inquiryId),
+        },
+      });
+    };
+    const optedIn = await send({ ...validPayload, inquiryId: 'inq_optin', marketingConsentAccepted: true,
+      consentVersion: '2026-11', createdAt: '2026-12-05T08:00:00.000Z' }, 'optin-key');
+    const optedInLead = mockDb.store.get(`workspaces/${TEST_WORKSPACE_ID}/leads/${optedIn.leadId}`) as Lead;
+    expect(optedInLead.rawPayloadMetadata?.marketingConsent).toEqual({
+      granted: true, consentVersion: '2026-11', recordedAt: '2026-12-05T08:00:00.000Z',
+    });
+
+    const notGiven = await send({ ...validPayload, inquiryId: 'inq_no_optin', marketingConsentAccepted: false }, 'no-optin-key');
+    const notGivenLead = mockDb.store.get(`workspaces/${TEST_WORKSPACE_ID}/leads/${notGiven.leadId}`) as Lead;
+    expect(notGivenLead.rawPayloadMetadata?.marketingConsent).toBeUndefined();
+
+    // A retry carrying the field for an inquiry first stored without it is still a duplicate.
+    const legacy = await send({ ...validPayload, inquiryId: 'inq_legacy' }, 'legacy-key');
+    const retried = await send({ ...validPayload, inquiryId: 'inq_legacy', marketingConsentAccepted: true }, 'legacy-key');
+    expect(retried).toMatchObject({ success: true, duplicate: true, leadId: legacy.leadId });
+  });
+
 });
