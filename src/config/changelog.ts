@@ -12,6 +12,16 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.3.3',
+    channel: 'Beta',
+    date: '2026-12-05',
+    summary: 'New app icon and favicon.',
+    highlights: [
+      'Yillee now has its own icon: a black “Y” in light mode and a white one in dark mode, in the browser tab, bookmarks and the home screen.',
+      'You can add Yillee to your phone or computer home screen with the new icon.',
+    ],
+  },
+  {
     version: '0.3.2',
     channel: 'Beta',
     date: '2026-12-05',

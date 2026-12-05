@@ -3,6 +3,13 @@
 All notable changes to Yillee. Generated from `src/config/changelog.ts` by
 `node scripts/version.mjs changelog` — do not edit by hand. Versioning rules: `docs/VERSIONING.md`.
 
+## 0.3.3 — 2026-12-05 (Beta)
+
+New app icon and favicon.
+
+- Yillee now has its own icon: a black “Y” in light mode and a white one in dark mode, in the browser tab, bookmarks and the home screen.
+- You can add Yillee to your phone or computer home screen with the new icon.
+
 ## 0.3.2 — 2026-12-05 (Beta)
 
 Website leads show whether the visitor opted in to studio news.
