@@ -3,6 +3,12 @@
 All notable changes to Yillee. Generated from `src/config/changelog.ts` by
 `node scripts/version.mjs changelog` — do not edit by hand. Versioning rules: `docs/VERSIONING.md`.
 
+## 0.3.2 — 2026-12-05 (Beta)
+
+Website leads show whether the visitor opted in to studio news.
+
+- Leads received from the website inquiry form show whether the visitor opted in to studio news, with the date and consent version.
+
 ## 0.3.1 — 2026-12-04 (Beta)
 
 Every update now has its own version number.

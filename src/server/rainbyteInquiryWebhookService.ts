@@ -230,6 +230,14 @@ export async function processRainbyteInquiryWebhook(
     ? record.projectOrigin : undefined;
   const desiredOutcomes = typeof record?.desiredOutcomes === 'string'
     ? record.desiredOutcomes.trim().slice(0, 1000) : undefined;
+  // Optional studio-news opt-in from the website form. Only an explicit true is
+  // recorded. It is kept out of the fingerprint so that retries of inquiries
+  // sent before the website forwarded it are still recognised as duplicates.
+  const consentVersion = typeof record?.consentVersion === 'string' && /^[a-zA-Z0-9._-]{1,40}$/.test(record.consentVersion)
+    ? record.consentVersion : undefined;
+  const marketingConsent = record?.marketingConsentAccepted === true
+    ? { granted: true as const, ...(consentVersion && { consentVersion }), recordedAt: submittedAt ?? nowISO }
+    : undefined;
   const fingerprint = crypto.createHash('sha256')
     .update(JSON.stringify({ inquiryDetails, sourcePage, projectOrigin, referenceProjectId, desiredOutcomes: desiredOutcomes || undefined }))
     .digest('hex');
@@ -284,6 +292,7 @@ export async function processRainbyteInquiryWebhook(
         ...(referenceProjectId && { referenceProjectId }),
         ...(desiredOutcomes && { desiredOutcomes }),
         inquiryFingerprint: fingerprint,
+        ...(marketingConsent && { marketingConsent }),
       },
       createdAt: nowISO,
       updatedAt: nowISO,
