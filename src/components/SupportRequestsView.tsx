@@ -1294,7 +1294,7 @@ export function SupportRequestsView({
       <div className="rounded-xl yille-solid-card p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div
-            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
             role="tablist"
             aria-label="Request types"
           >
@@ -2812,7 +2812,7 @@ export function SupportRequestsView({
       {/* Manual Studio Decision Modal */}
       {isManualDecisionModalOpen && selectedRequest?.currentProposal && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
+          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-md w-full my-auto p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <h4 className="text-base font-bold text-[#111114] dark:text-[#F5F5F7] font-display">
                 Record Manual Client Decision (Rev {selectedRequest.currentProposal.revisionNumber})
@@ -2900,7 +2900,7 @@ export function SupportRequestsView({
       {/* Apply Approved Change Modal */}
       {isApplyModalOpen && selectedRequest && selectedProject && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
+          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-xl w-full my-auto p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <div>
                 <h4 className="text-base font-bold text-[#111114] dark:text-[#F5F5F7] font-display">
@@ -3105,7 +3105,7 @@ export function SupportRequestsView({
       {/* Create or Link Charge Modal */}
       {isChargeModalOpen && selectedRequest && selectedProject && billingSummary && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
+          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-md w-full my-auto p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <h4 className="text-base font-bold text-[#111114] dark:text-[#F5F5F7] font-display">
                 Create or Link Charge ({selectedRequest.requestNumber})
@@ -3201,7 +3201,7 @@ export function SupportRequestsView({
       {/* New Request / New Change Request Creation Modal */}
       {isCreating && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4">
+          <div className="bg-[var(--surface-solid)] rounded-2xl max-w-lg w-full my-auto p-6 shadow-2xl border border-[var(--border-subtle)] space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <h3 className="text-base font-bold text-[#111114] dark:text-[#F5F5F7] font-display">
                 {createRequestType === 'change_request'

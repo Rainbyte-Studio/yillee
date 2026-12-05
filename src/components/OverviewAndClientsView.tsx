@@ -1554,7 +1554,7 @@ export function ClientsView({
         {/* Invite User Modal */}
         {showInviteModal && (
           <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+            <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
               <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                 Invite Client User to Portal
               </h3>
@@ -1752,7 +1752,7 @@ export function ClientsView({
             </div>
 
             {/* Client Financial Summary */}
-            <div className="grid grid-cols-3 gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)] shrink-0">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 border-[var(--border-subtle)] shrink-0">
               <div className="px-3">
                 <span className="text-xs text-zinc-600 dark:text-zinc-400 block">
                   Outstanding
@@ -1761,7 +1761,7 @@ export function ClientsView({
                   {formatMoneyMinor(outstandingMinor, workspace.defaultCurrency)}
                 </span>
               </div>
-              <div className="px-3 border-l border-[var(--border-subtle)]">
+              <div className="px-3 sm:border-l border-[var(--border-subtle)]">
                 <span className="text-xs text-zinc-600 dark:text-zinc-400 block">
                   Total paid
                 </span>
@@ -1769,7 +1769,7 @@ export function ClientsView({
                   {formatMoneyMinor(totalPaidMinor, workspace.defaultCurrency)}
                 </span>
               </div>
-              <div className="px-3 border-l border-[var(--border-subtle)]">
+              <div className="px-3 sm:border-l border-[var(--border-subtle)]">
                 <span className="text-xs text-zinc-600 dark:text-zinc-400 block">
                   Recurring value
                 </span>

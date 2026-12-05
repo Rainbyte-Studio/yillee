@@ -12,6 +12,19 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.1',
+    channel: 'Beta',
+    date: '2026-12-05',
+    summary: 'Better layout on phones and tablets, and no more zoom when typing on iPhone.',
+    highlights: [
+      'On iPhone and iPad, tapping a field (for example on the sign-in screen) no longer zooms the page in. Pinch-to-zoom still works.',
+      'On phones, the menu now lets you switch workspace, open Help & Support and see the app version, like the desktop sidebar.',
+      'Search moves to its own row at the top on phones, so it is easier to use.',
+      'Long dialogs scroll on small screens instead of being cut off, and wide tables and tab bars scroll sideways.',
+      'The Support, Privacy and Terms pages fit phone screens without zooming out.',
+    ],
+  },
+  {
     version: '0.4.0',
     channel: 'Beta',
     date: '2026-12-05',

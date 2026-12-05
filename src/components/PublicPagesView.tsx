@@ -128,15 +128,15 @@ export function PublicPagesView({
   const featureMailtoHref = buildSupportMailtoHref('feature');
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col justify-between bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       {/* Shared Public Header */}
       <header className="liquid-glass sticky top-0 z-30 border-b px-4 sm:px-8 py-3.5">
         <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 min-w-0">
             <YilleWordmark size="md" onClick={onReturnToApp} />
             <nav
               aria-label="Public pages navigation"
-              className="flex items-center gap-1 sm:gap-2"
+              className="flex items-center gap-1 sm:gap-2 -ml-2 sm:ml-0"
             >
               {navLinks.map(({ id, label, href }) => {
                 const isActive = route === id;
@@ -146,7 +146,7 @@ export function PublicPagesView({
                     href={href}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={(e) => handleSpaLinkClick(e, () => onNavigatePublic(id))}
-                    className={`px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap ${
+                    className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs transition-colors whitespace-nowrap ${
                       isActive
                         ? 'font-semibold text-[var(--yille-link)] bg-[var(--surface-elevated)]'
                         : 'font-medium text-zinc-600 dark:text-zinc-400 hover:text-[#111114] dark:hover:text-[#F5F5F7]'

@@ -249,6 +249,27 @@
   }
 }
 
+/* Mobile & tablet form controls: iOS Safari zooms into any focused field whose font size is
+ * below 16px (most controls use text-xs/text-sm). Keep form text at 16px on touch screens and
+ * narrow viewports instead of disabling pinch-zoom, which must stay available for accessibility.
+ * Deliberately unlayered so it wins over Tailwind's layered text-* utilities. */
+@media (pointer: coarse), (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']):not([type='image']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Horizontally scrollable tab rows on narrow screens without a visible scrollbar */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Monochrome Yille Text-Only Wordmark in Pacifico Regular (weight 400) */
 .yille-wordmark {
   font-family: var(--font-wordmark);

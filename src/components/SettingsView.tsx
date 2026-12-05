@@ -947,7 +947,7 @@ export function SettingsView({
         </div>
 
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-xl liquid-glass-control self-start sm:self-auto"
+          className="inline-flex items-center gap-1 p-1 rounded-xl liquid-glass-control self-start sm:self-auto max-w-full overflow-x-auto scrollbar-none"
           role="tablist"
           aria-label="Settings views"
         >
@@ -2622,13 +2622,13 @@ export function SettingsView({
           {/* Disconnect Google Account Confirmation Modal (Section 7) */}
           {showDisconnectGoogleModal && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+              className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
               role="dialog"
               aria-modal="true"
               aria-labelledby="disconnect-google-modal-title"
               data-testid="disconnect-google-modal"
             >
-              <div className="w-full max-w-md rounded-xl yille-solid-card p-6 space-y-4 border border-[var(--border-subtle)] shadow-xl">
+              <div className="w-full my-auto max-w-md rounded-xl yille-solid-card p-6 space-y-4 border border-[var(--border-subtle)] shadow-xl">
                 <div className="space-y-1.5">
                   <h4
                     id="disconnect-google-modal-title"

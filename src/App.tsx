@@ -817,7 +817,7 @@ function YilleShell() {
   // 1. Auth Loading Screen
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="min-h-dvh flex items-center justify-center p-6">
         <div className="liquid-glass rounded-2xl border p-8 max-w-sm w-full text-center space-y-3">
           <div className="flex justify-center">
             <YilleWordmark size="lg" />
@@ -855,7 +855,7 @@ function YilleShell() {
   // 2. Unauthenticated Sign-In Screen (Aligned with yillee.com & early-access onboarding)
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <header className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <YilleWordmark size="lg" />
@@ -1017,7 +1017,7 @@ function YilleShell() {
 
   if (postSignInState === 'loading_memberships') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <div className="liquid-glass rounded-2xl border p-8 max-w-sm w-full text-center space-y-3">
           <div className="flex justify-center">
             <YilleWordmark size="lg" />
@@ -1032,7 +1032,7 @@ function YilleShell() {
 
   if (postSignInState === 'membership_fetch_error') {
     return (
-      <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <header className="max-w-4xl w-full mx-auto flex items-center justify-between">
           <YilleWordmark size="lg" />
           <button
@@ -1083,7 +1083,7 @@ function YilleShell() {
   // 2.2. Pending Studio Early-Access Invitation Redemption Flow
   if (postSignInState === 'pending_studio_invitation' && pendingStudioInviteParams) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <AcceptStudioInvitationModal
           invitationId={pendingStudioInviteParams.invitationId}
           rawToken={pendingStudioInviteParams.rawToken}
@@ -1108,7 +1108,7 @@ function YilleShell() {
   // 2.2b. Pending Studio Team Member Invitation Redemption Flow
   if (postSignInState === 'pending_member_invitation' && pendingMemberInviteParams) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex items-center justify-center p-6 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <AcceptWorkspaceMemberInvitationModal
           workspaceId={pendingMemberInviteParams.workspaceId}
           invitationId={pendingMemberInviteParams.invitationId}
@@ -1135,7 +1135,7 @@ function YilleShell() {
   // 2.3. Dual-Access Context Selector (User has both Studio and Client Portal memberships)
   if (postSignInState === 'context_selector_required' && !pendingInviteParams && !pendingMemberInviteParams) {
     return (
-      <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <header className="max-w-4xl w-full mx-auto flex items-center justify-between">
           <YilleWordmark size="lg" />
           <div className="flex items-center gap-3">
@@ -1277,7 +1277,7 @@ function YilleShell() {
     }
 
     return (
-      <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+      <div className="min-h-dvh flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
         <header className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <YilleWordmark size="lg" />
@@ -1624,7 +1624,7 @@ function YilleShell() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       {/* Desktop Restrained Liquid Glass Sidebar (Higher Opacity for Legibility) */}
       <aside
         className={`yille-app-shell-chrome hidden lg:flex ${
@@ -1974,7 +1974,40 @@ function YilleShell() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Mobile operational navigation">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-4">
+            {memberships.length > 1 && (
+              <div className="space-y-1" role="group" aria-label="Switch workspace">
+                <div className="px-1 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                  Your Workspaces ({memberships.length})
+                </div>
+                {memberships.map((m) => {
+                  const isCurrentWs = m.workspaceId === activeWorkspaceId;
+                  return (
+                    <button
+                      key={m.workspaceId}
+                      type="button"
+                      aria-current={isCurrentWs ? 'true' : undefined}
+                      onClick={async () => {
+                        setMobileMenuOpen(false);
+                        setSelectedClientId(null);
+                        await selectWorkspace(m.workspaceId);
+                      }}
+                      className={`w-full px-3 py-2.5 rounded-xl text-xs text-left flex items-center justify-between gap-2 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55 transition-colors ${
+                        isCurrentWs
+                          ? 'font-semibold text-[var(--yille-link)]'
+                          : 'font-medium text-zinc-700 dark:text-zinc-300'
+                      }`}
+                    >
+                      <span className="truncate">{m.workspaceName}</span>
+                      <span className="text-[10px] text-zinc-500 dark:text-zinc-400 capitalize shrink-0">
+                        {m.role}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <nav className="space-y-1" aria-label="Mobile operational navigation">
               {OPERATIONAL_NAV_ITEMS.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -1995,6 +2028,70 @@ function YilleShell() {
                 </button>
               ))}
             </nav>
+            <div className="space-y-1 pt-3 border-t border-[var(--border-subtle)]">
+              {clientMemberships.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    switchSurface('client_portal');
+                  }}
+                  className="w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl text-xs font-medium yille-link hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>Switch to Client Portal</span>
+                </button>
+              )}
+              {operatorStatus?.authorized && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setIssueStudioInviteModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl text-xs font-medium yille-link hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Issue Studio Invitation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setStudioAccessModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl text-xs font-medium yille-link hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55"
+                  >
+                    <Shield className="w-4 h-4" />
+                    <span>Studio Access &amp; Waitlist</span>
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigateToPublicRoute('support');
+                }}
+                className="w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55"
+              >
+                <HelpCircle className="w-4 h-4" />
+                <span>Help &amp; Support</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigateToSection('settings', 'about');
+                }}
+                className="w-full flex items-center justify-between gap-3 pl-4 pr-3 py-2.5 rounded-xl text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/55"
+              >
+                <span>About Yillee</span>
+                <span className="font-mono text-[11px] text-zinc-400 tabular-nums">v{APP_VERSION}</span>
+              </button>
+            </div>
+            </div>
             <div className="pt-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
@@ -2033,7 +2130,7 @@ function YilleShell() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar Contract: Zone 1 (Breadcrumb) — Zone 2 (Workspace Search) — Zone 3 (1 Primary Action) */}
-        <header className="yille-app-shell-chrome liquid-glass sticky top-0 z-20 border-b px-4 sm:px-8 py-3 flex items-center justify-between gap-4 sm:gap-8">
+        <header className="yille-app-shell-chrome liquid-glass sticky top-0 z-20 border-b px-4 sm:px-8 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 sm:gap-8">
           {/* Zone 1: Breadcrumb */}
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -2056,7 +2153,7 @@ function YilleShell() {
           </div>
 
           {/* Zone 2: Workspace-Scoped Search for Clients, Quotes, Projects, and Digital Assets */}
-          <div className="relative flex-1 max-w-md">
+          <div className="relative order-last basis-full sm:order-none sm:basis-auto sm:flex-1 sm:max-w-md">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -3753,8 +3850,8 @@ function AcceptStudioInvitationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
+    <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full my-auto max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <YilleWordmark size="md" />
@@ -3959,8 +4056,8 @@ function IssueStudioInvitationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
+    <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full my-auto max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-[#111114] dark:text-[#F5F5F7] font-display">
             Issue Early-Access Studio Invitation
@@ -4167,8 +4264,8 @@ function AcceptPortalInvitationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
+    <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full my-auto max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center justify-between">
           <YilleWordmark size="md" />
           <button
@@ -4391,8 +4488,8 @@ function AcceptWorkspaceMemberInvitationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
+    <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full my-auto max-w-md rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-5">
         <div className="flex items-center justify-between">
           <YilleWordmark size="md" />
           <button

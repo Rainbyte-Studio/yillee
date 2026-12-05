@@ -91,13 +91,13 @@ export function DialogFrame({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/45 dark:bg-black/68 backdrop-blur-[2px] transition-opacity"
+      className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 sm:p-6 bg-black/45 dark:bg-black/68 backdrop-blur-[2px] transition-opacity"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dialog-title"
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-solid)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]`}
+        className={`w-full my-auto ${maxWidthClass} rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-solid)] shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]`}
       >
         <div className="px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)] flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">

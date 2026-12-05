@@ -322,7 +322,7 @@ export function ServicesAndRenewalsView({
       {/* Sub-navigation: "Client services", "Catalog", and "Renewals" */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
-          className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+          className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
           role="tablist"
           aria-label="Services views"
         >
@@ -1614,7 +1614,7 @@ export function ChargesAndPaymentsView({
       {/* View Switcher: "Charges", "Payments", and "Expenses" */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
-          className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+          className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
           role="tablist"
           aria-label="Billing views"
         >
