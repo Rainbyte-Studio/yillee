@@ -2054,8 +2054,8 @@ export function QuotePreviewModal({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 One-Time Project Work
               </h3>
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
+                <table className="w-full min-w-[30rem] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400">
                       <th className="py-2.5 px-4">Deliverable / Description</th>
@@ -2101,8 +2101,8 @@ export function QuotePreviewModal({
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Recurring Services (Proposed)
               </h3>
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
+                <table className="w-full min-w-[30rem] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400">
                       <th className="py-2.5 px-4">Service &amp; Start Condition</th>
@@ -3928,7 +3928,7 @@ export function QuotesAndTemplatesView({
 
         <div className="flex flex-wrap items-center gap-3">
           <div
-            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
             role="tablist"
             aria-label="Quotes and Package Templates views"
           >

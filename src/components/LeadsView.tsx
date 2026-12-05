@@ -1053,12 +1053,12 @@ function LeadFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lead-form-modal-title"
     >
-      <div className="w-full max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-5 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div className="w-full my-auto max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-5 shadow-xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
           <div>
             <h3
@@ -1440,11 +1440,11 @@ function CloseLeadModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-4 shadow-xl">
+      <div className="w-full my-auto max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-4 shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
           <div>
             <h3 className="text-base font-bold font-display text-[#111114] dark:text-[#F5F5F7]">
@@ -1713,12 +1713,12 @@ function ConvertLeadModal({ lead, clients, onClose, onConvert }: ConvertLeadModa
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="convert-lead-modal-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-5 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div className="w-full my-auto max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-6 space-y-5 shadow-xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
           <div>
             <h3

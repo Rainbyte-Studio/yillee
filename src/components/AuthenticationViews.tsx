@@ -754,7 +754,7 @@ export function EmailVerificationPendingScreen(props: {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex flex-col justify-between p-6 md:p-12 bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       <header className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <YilleWordmark size="lg" />

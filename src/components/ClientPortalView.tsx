@@ -529,7 +529,7 @@ export function ClientPortalView() {
 
   if (!activeClientMembership) {
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-dvh bg-neutral-50 dark:bg-neutral-950 flex flex-col items-center justify-center p-6 text-center">
         <div className="max-w-md w-full bg-white dark:bg-neutral-900 p-8 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-xl space-y-4">
           <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto text-xl font-bold font-display">
             Y
@@ -616,25 +616,25 @@ export function ClientPortalView() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50/70 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col selection:bg-blue-500 selection:text-white">
+    <div className="min-h-dvh bg-neutral-50/70 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 flex flex-col selection:bg-blue-500 selection:text-white">
       {/* Top Liquid Glass Navigation Header */}
       <header className="sticky top-0 z-40 bg-white/70 dark:bg-neutral-900/70 backdrop-blur-md border-b border-neutral-200/80 dark:border-neutral-800/80">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Brand & Organization context */}
-          <div className="flex items-center gap-3">
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-base text-neutral-900 dark:text-neutral-100 font-display">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-semibold text-base text-neutral-900 dark:text-neutral-100 font-display truncate">
                   {activeClientMembership.clientName}
                 </span>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
+                <span className="hidden sm:inline shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 uppercase tracking-wider">
                   {clientRole === 'client_admin' ? 'Client Admin' : 'Client Member'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-neutral-400 dark:text-neutral-500">
-                <span>Studio: {activeClientMembership.workspaceName}</span>
-                <span>•</span>
-                <span className="font-brand text-xs text-neutral-400 hover:text-neutral-600 transition-colors">
+              <div className="flex items-center gap-1.5 text-xs text-neutral-400 dark:text-neutral-500 min-w-0">
+                <span className="truncate">Studio: {activeClientMembership.workspaceName}</span>
+                <span className="hidden sm:inline">•</span>
+                <span className="hidden sm:inline whitespace-nowrap font-brand text-xs text-neutral-400 hover:text-neutral-600 transition-colors">
                   Powered by Yillee
                 </span>
               </div>
@@ -690,7 +690,7 @@ export function ClientPortalView() {
           </div>
 
           {/* Right Header actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {/* If user also belongs to studio, allow switching */}
             {memberships.length > 0 && (
               <button
@@ -1186,7 +1186,7 @@ export function ClientPortalView() {
             {/* Service Change / Non-Renewal Modal */}
             {serviceChangeModal && (
               <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
                   <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                     {serviceChangeModal.type === 'plan_change'
                       ? `Request Plan Change: ${serviceChangeModal.service.name}`
@@ -1819,7 +1819,7 @@ export function ClientPortalView() {
             {/* Create Request Modal */}
             {isCreatingRequest && (
               <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-lg w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
                   <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
                     <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                       {requestType === 'change_request'
@@ -2340,7 +2340,7 @@ export function ClientPortalView() {
             {/* Complete Action Modal */}
             {respondingAction && (
               <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
                   <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                     Complete Action: {respondingAction.action.title}
                   </h3>
@@ -2553,7 +2553,7 @@ export function ClientPortalView() {
             {/* Quote Decision Modal */}
             {selectedQuoteForDecision && (
               <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
                   <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                     {selectedQuoteForDecision.action === 'accepted' ? 'Accept Quote Offer' : 'Decline Quote Offer'}
                   </h3>
@@ -2681,7 +2681,7 @@ export function ClientPortalView() {
             {/* Invite Modal */}
             {isInvitingMember && (
               <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+                <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full my-auto p-6 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-4">
                   <h3 className="text-base font-bold font-display text-neutral-900 dark:text-neutral-100">
                     Invite Team Member
                   </h3>

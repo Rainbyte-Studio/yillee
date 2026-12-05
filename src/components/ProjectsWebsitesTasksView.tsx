@@ -154,7 +154,7 @@ export function ProjectsView({
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <div
-            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+            className="flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
             role="tablist"
             aria-label="Projects sub-views"
           >
@@ -819,8 +819,8 @@ function PublishProjectToPortalModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 space-y-6">
+    <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="w-full my-auto max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 space-y-6">
         <div className="flex items-start justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">

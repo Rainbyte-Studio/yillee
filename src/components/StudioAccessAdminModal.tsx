@@ -101,12 +101,12 @@ export function StudioAccessAdminModal({ user, onClose }: { user: User; onClose:
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="studio-access-title"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-6">
+      <div className="w-full my-auto max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl yille-solid-card border border-[var(--border-subtle)] shadow-2xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between">
           <h3 id="studio-access-title" className="text-base font-semibold text-[#111114] dark:text-[#F5F5F7] font-display">
             Studio access

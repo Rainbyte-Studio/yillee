@@ -358,8 +358,8 @@ export function ActiveWorkspaceTimerBanner(props?: {
       </div>
 
       {reviewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full my-auto max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-indigo-500" />
@@ -402,7 +402,7 @@ export function ActiveWorkspaceTimerBanner(props?: {
             )}
 
             <form onSubmit={handleConfirmStop} className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                     Hours
@@ -429,7 +429,7 @@ export function ActiveWorkspaceTimerBanner(props?: {
                     className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100"
                   />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
                     Work Date
                   </label>
@@ -2226,8 +2226,8 @@ export function ProjectTimeAndBudgetPanel(props: {
 
       {/* Edit Project Budget Modal */}
       {editingBudgetProject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl">
+        <div className="fixed inset-0 overflow-y-auto overscroll-contain z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full my-auto max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                 Effort Budget — {editingBudgetProject.name}

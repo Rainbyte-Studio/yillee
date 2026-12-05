@@ -3,6 +3,16 @@
 All notable changes to Yillee. Generated from `src/config/changelog.ts` by
 `node scripts/version.mjs changelog` — do not edit by hand. Versioning rules: `docs/VERSIONING.md`.
 
+## 0.4.1 — 2026-12-05 (Beta)
+
+Better layout on phones and tablets, and no more zoom when typing on iPhone.
+
+- On iPhone and iPad, tapping a field (for example on the sign-in screen) no longer zooms the page in. Pinch-to-zoom still works.
+- On phones, the menu now lets you switch workspace, open Help & Support and see the app version, like the desktop sidebar.
+- Search moves to its own row at the top on phones, so it is easier to use.
+- Long dialogs scroll on small screens instead of being cut off, and wide tables and tab bars scroll sideways.
+- The Support, Privacy and Terms pages fit phone screens without zooming out.
+
 ## 0.4.0 — 2026-12-05 (Beta)
 
 Workspace avatar image, and workspace and Help menus close when clicking outside.

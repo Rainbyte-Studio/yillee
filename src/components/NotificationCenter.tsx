@@ -301,7 +301,7 @@ export function NotificationCenterBell({
         <div
           role="dialog"
           aria-label="Notification Center"
-          className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[440px] max-w-[calc(100vw-1.5rem)] rounded-2xl liquid-glass-popover border border-[var(--border-subtle)] shadow-2xl z-50 overflow-hidden flex flex-col max-h-[min(600px,82vh)]"
+          className="fixed inset-x-3 top-14 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[440px] max-w-[calc(100vw-1.5rem)] rounded-2xl liquid-glass-popover border border-[var(--border-subtle)] shadow-2xl z-50 overflow-hidden flex flex-col max-h-[min(600px,82dvh)]"
         >
           {/* Header */}
           <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 bg-[var(--surface-solid)]/90">
@@ -929,7 +929,7 @@ export function NotificationsPageView({
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
           <div
-            className="inline-flex items-center gap-1 p-1 rounded-xl liquid-glass-control"
+            className="inline-flex items-center gap-1 p-1 rounded-xl liquid-glass-control max-w-full overflow-x-auto scrollbar-none"
             role="tablist"
             aria-label="Filter notifications by state"
           >
