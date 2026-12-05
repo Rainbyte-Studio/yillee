@@ -148,13 +148,20 @@ service cloud.firestore {
         data.updatedAt is string && data.updatedAt.size() <= 64;
     }
 
+    // Workspace avatar: small raster data URL only (no SVG). Mirrors src/lib/workspaceAvatar.ts.
+    function isValidWorkspaceLogoImage(value) {
+      return value is string && value.size() <= 60000 &&
+        value.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$');
+    }
+
     function isValidWorkspace(data) {
       return data.keys().hasAll(['id', 'name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'ownerId', 'hasDemoData', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'ownerId', 'hasDemoData', 'businessDetailsConfirmed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'logoText', 'logoImage', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'ownerId', 'hasDemoData', 'businessDetailsConfirmed', 'createdAt', 'updatedAt']) &&
         isValidId(data.id) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
         data.logoText is string && data.logoText.size() <= 12 &&
+        (!('logoImage' in data) || isValidWorkspaceLogoImage(data.logoImage)) &&
         data.contactEmail is string && data.contactEmail.size() <= 254 &&
         data.contactPhone is string && data.contactPhone.size() <= 50 &&
         data.billingAddress is string && data.billingAddress.size() <= 500 &&
@@ -1142,7 +1149,7 @@ service cloud.firestore {
         incoming().id == existing().id &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'logoText', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'hasDemoData', 'businessDetailsConfirmed', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'logoText', 'logoImage', 'contactEmail', 'contactPhone', 'billingAddress', 'taxId', 'defaultCurrency', 'timezone', 'dateFormat', 'hasDemoData', 'businessDetailsConfirmed', 'updatedAt']);
       allow delete: if false;
 
       // 3a. Workspace Members

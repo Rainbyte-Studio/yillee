@@ -4424,6 +4424,41 @@ describeIfEmulator(
       );
     });
 
+    it('31. Workspace avatar: only the owner can set or remove a small raster logoImage; SVG, oversized and non-owner writes are denied', async () => {
+      const ownerDb = authedDb(UID_OWNER_1, 'owner1@rainbyte.studio');
+      const memberDb = authedDb(UID_MEMBER_1, 'member1@rainbyte.studio');
+      const owner2Db = authedDb(UID_OWNER_2, 'owner2@rainbyte.studio');
+      const clientAdminDb = authedDb(UID_CLIENT_ADMIN, 'admin@kallisto.gr');
+      const wsRef = (db: ReturnType<typeof authedDb>) => doc(db, 'workspaces', WS_1);
+      const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      const at = () => new Date().toISOString();
+
+      await assertSucceeds(updateDoc(wsRef(ownerDb), { logoImage: png, updatedAt: at() }));
+      const memberRead = await assertSucceeds(getDoc(wsRef(memberDb)));
+      expect(memberRead.data()?.logoImage).toBe(png);
+
+      await assertFails(updateDoc(wsRef(memberDb), { logoImage: png, updatedAt: at() }));
+      await assertFails(updateDoc(wsRef(owner2Db), { logoImage: png, updatedAt: at() }));
+      await assertFails(updateDoc(wsRef(clientAdminDb), { logoImage: png, updatedAt: at() }));
+
+      await assertFails(
+        updateDoc(wsRef(ownerDb), {
+          logoImage: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=',
+          updatedAt: at(),
+        })
+      );
+      await assertFails(updateDoc(wsRef(ownerDb), { logoImage: 'https://example.com/logo.png', updatedAt: at() }));
+      await assertFails(
+        updateDoc(wsRef(ownerDb), { logoImage: 'data:image/png;base64,' + 'A'.repeat(60001), updatedAt: at() })
+      );
+      await assertFails(updateDoc(wsRef(ownerDb), { logoImage: 42, updatedAt: at() }));
+
+      const { deleteField } = await import('firebase/firestore');
+      await assertFails(updateDoc(wsRef(memberDb), { logoImage: deleteField(), updatedAt: at() }));
+      await assertSucceeds(updateDoc(wsRef(ownerDb), { logoImage: deleteField(), updatedAt: at() }));
+      expect((await adminDb.doc(`workspaces/${WS_1}`).get()).data()?.logoImage).toBeUndefined();
+    });
+
     it('ingests the deployed Rainbyte envelope over HTTP and isolates the lead and notification', async () => {
       const env = {
         RAINBYTE_WORKSPACE_ID: WS_1,

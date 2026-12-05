@@ -3,6 +3,14 @@
 All notable changes to Yillee. Generated from `src/config/changelog.ts` by
 `node scripts/version.mjs changelog` — do not edit by hand. Versioning rules: `docs/VERSIONING.md`.
 
+## 0.4.0 — 2026-12-05 (Beta)
+
+Workspace avatar image, and workspace and Help menus close when clicking outside.
+
+- Workspace owners can upload an image as the workspace avatar in Settings → Workspace. Without an image, the monogram is shown as before.
+- The workspace menu has a shortcut to the workspace settings and avatar.
+- The workspace menu and the Help menu now close when you click anywhere else on the page or press Esc.
+
 ## 0.3.3 — 2026-12-05 (Beta)
 
 New app icon and favicon.

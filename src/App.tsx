@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -71,6 +71,8 @@ import {
 import { PublicPageRoute } from './config/legalAndSupportContent';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { lazyNamed } from './lib/lazyNamed';
+import { useDismissOnOutside } from './lib/useDismissOnOutside';
+import { WorkspaceAvatar } from './components/WorkspaceAvatar';
 
 // Large, section-specific views load on demand to keep the initial bundle small.
 const LeadsView = lazyNamed(() => import('./components/LeadsView'), 'LeadsView');
@@ -161,6 +163,7 @@ import {
   updateQuoteFollowUpRecord,
   updateQuoteInternalNotesRecord,
   updateWorkspaceMemberRole,
+  updateWorkspaceLogoImage,
   updateWorkspaceSettings,
   voidChargeRecord,
   voidExpenseRecord,
@@ -571,6 +574,12 @@ function YilleShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [workspaceDropdownOpen, setWorkspaceDropdownOpen] = useState(false);
+  const workspaceMenuRef = useRef<HTMLDivElement>(null);
+  const helpMenuRef = useRef<HTMLDivElement>(null);
+  const closeWorkspaceMenu = useCallback(() => setWorkspaceDropdownOpen(false), []);
+  const closeHelpMenu = useCallback(() => setHelpMenuOpen(false), []);
+  useDismissOnOutside(workspaceMenuRef, workspaceDropdownOpen, closeWorkspaceMenu);
+  useDismissOnOutside(helpMenuRef, helpMenuOpen, closeHelpMenu);
 
   // Sync public routes (/support, /privacy, /terms) and workspace URLs/bookmarks
   useEffect(() => {
@@ -1657,10 +1666,10 @@ function YilleShell() {
 
         {/* 2. Workspace Selector Section */}
         <div className="p-3 border-b border-[var(--border-subtle)]">
-          <div className="relative">
+          <div className="relative" ref={workspaceMenuRef}>
             <button
               type="button"
-              onClick={() => setWorkspaceDropdownOpen(!workspaceDropdownOpen)}
+              onClick={() => setWorkspaceDropdownOpen((prev) => !prev)}
               className={`w-full flex items-center ${
                 sidebarCollapsed ? 'justify-center p-2' : 'justify-between gap-2.5 p-2.5'
               } rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-solid)] hover:border-[var(--border-strong)] transition-all text-left`}
@@ -1669,9 +1678,11 @@ function YilleShell() {
               title={activeWorkspace?.name || 'Switch workspace'}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-display font-semibold text-xs flex items-center justify-center shrink-0">
-                  {activeWorkspace?.logoText || 'WS'}
-                </div>
+                <WorkspaceAvatar
+                  logoImage={activeWorkspace?.logoImage}
+                  logoText={activeWorkspace?.logoText}
+                  name={activeWorkspace?.name}
+                />
                 {!sidebarCollapsed && (
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-[#111114] dark:text-[#F5F5F7] truncate">
@@ -1722,6 +1733,21 @@ function YilleShell() {
                     </button>
                   );
                 })}
+                {activeWorkspace && (
+                  <div className="border-t border-[var(--border-subtle)] mt-1 pt-1 px-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceDropdownOpen(false);
+                        navigateToSection('settings', 'workspace');
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 rounded-lg flex items-center gap-1.5"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>{isOwner ? 'Workspace settings & avatar' : 'Workspace settings'}</span>
+                    </button>
+                  </div>
+                )}
                 {clientMemberships.length > 0 && (
                   <div className="border-t border-[var(--border-subtle)] mt-1 pt-1 px-1.5">
                     <button
@@ -1815,7 +1841,7 @@ function YilleShell() {
         </div>
 
         {/* 5. Bottom User Menu, Help & Support, & Theme Selector */}
-        <div className="p-3.5 border-t border-[var(--border-subtle)] space-y-3 relative">
+        <div className="p-3.5 border-t border-[var(--border-subtle)] space-y-3 relative" ref={helpMenuRef}>
           {!sidebarCollapsed && (
             <div className="flex items-center justify-between">
               <ThemeQuickSwitch
@@ -3118,6 +3144,15 @@ function YilleShell() {
                       updates,
                     });
                     showToast('Workspace settings updated.');
+                  }}
+                  onUpdateWorkspaceLogo={async (logoImage) => {
+                    await updateWorkspaceLogoImage({
+                      workspace: activeWorkspace,
+                      actorUid: user.uid,
+                      actorName,
+                      logoImage,
+                    });
+                    showToast(logoImage ? 'Workspace avatar updated.' : 'Workspace avatar removed.');
                   }}
                   onAddMember={async (data) => {
                     await addWorkspaceMemberRecord({

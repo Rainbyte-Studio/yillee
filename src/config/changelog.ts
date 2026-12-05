@@ -12,6 +12,17 @@ export interface ChangelogEntry {
  */
 export const YILLE_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    channel: 'Beta',
+    date: '2026-12-05',
+    summary: 'Workspace avatar image, and workspace and Help menus close when clicking outside.',
+    highlights: [
+      'Workspace owners can upload an image as the workspace avatar in Settings → Workspace. Without an image, the monogram is shown as before.',
+      'The workspace menu has a shortcut to the workspace settings and avatar.',
+      'The workspace menu and the Help menu now close when you click anywhere else on the page or press Esc.',
+    ],
+  },
+  {
     version: '0.3.3',
     channel: 'Beta',
     date: '2026-12-05',

@@ -3,6 +3,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -10,6 +11,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
+import { isValidWorkspaceLogoImage } from '../lib/workspaceAvatar';
 import {
   addCalendarDays,
   addCalendarInterval,
@@ -622,6 +624,42 @@ export async function updateWorkspaceSettings(params: {
       entityType: 'workspace',
       entityId: workspace.id,
       summary: `Updated workspace settings for "${updates.name.trim()}".`,
+      nowISO,
+    });
+    batch.set(doc(db, 'workspaces', workspace.id, 'activities', act.id), act);
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+/** Sets (or, with `null`, removes) the workspace avatar image. Owner only (enforced by rules). */
+export async function updateWorkspaceLogoImage(params: {
+  workspace: Workspace;
+  actorUid: string;
+  actorName: string;
+  logoImage: string | null;
+}): Promise<void> {
+  const { workspace, actorUid, actorName, logoImage } = params;
+  if (logoImage !== null && !isValidWorkspaceLogoImage(logoImage)) {
+    throw new Error('Invalid workspace avatar image.');
+  }
+  const nowISO = new Date().toISOString();
+  const path = `workspaces/${workspace.id}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'workspaces', workspace.id), {
+      logoImage: logoImage === null ? deleteField() : logoImage,
+      updatedAt: nowISO,
+    });
+    const act = buildActivityDoc({
+      workspaceId: workspace.id,
+      actorUid,
+      actorName,
+      eventType: 'workspace.settings_updated',
+      entityType: 'workspace',
+      entityId: workspace.id,
+      summary: logoImage === null ? 'Removed the workspace avatar.' : 'Updated the workspace avatar.',
       nowISO,
     });
     batch.set(doc(db, 'workspaces', workspace.id, 'activities', act.id), act);

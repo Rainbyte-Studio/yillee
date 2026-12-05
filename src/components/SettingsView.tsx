@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
+  Upload,
   UserPlus,
 } from 'lucide-react';
 import {
@@ -85,6 +86,12 @@ import {
   rotateWorkspaceMemberInvitationRecord,
 } from '../services/workspaceRepository';
 import { YilleWordmark } from './YilleWordmark';
+import { WorkspaceAvatar } from './WorkspaceAvatar';
+import {
+  WORKSPACE_AVATAR_ACCEPT,
+  WorkspaceAvatarError,
+  createWorkspaceAvatarDataUrl,
+} from '../lib/workspaceAvatar';
 
 export function SettingsView({
   workspace,
@@ -97,6 +104,7 @@ export function SettingsView({
   onSetThemePreference,
   onSetReducedTransparency,
   onUpdateWorkspace,
+  onUpdateWorkspaceLogo,
   onAddMember,
   onUpdateMemberRole,
   onRemoveMember,
@@ -128,6 +136,8 @@ export function SettingsView({
   reducedTransparency: boolean;
   onSetThemePreference: (theme: ThemePreference) => Promise<void>;
   onSetReducedTransparency: (enabled: boolean) => Promise<void>;
+  /** Sets (data URL) or removes (null) the workspace avatar image. Owner only. */
+  onUpdateWorkspaceLogo?: (logoImage: string | null) => Promise<void>;
   onUpdateWorkspace: (
     updates: Pick<
       Workspace,
@@ -355,6 +365,40 @@ export function SettingsView({
   const [name, setName] = useState(workspace.name);
   const [slug, setSlug] = useState(workspace.slug);
   const [logoText, setLogoText] = useState(workspace.logoText);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !isOwner || !onUpdateWorkspaceLogo) return;
+    setAvatarError(null);
+    setSavingAvatar(true);
+    try {
+      const dataUrl = await createWorkspaceAvatarDataUrl(file);
+      await onUpdateWorkspaceLogo(dataUrl);
+    } catch (err) {
+      setAvatarError(
+        err instanceof WorkspaceAvatarError ? err.message : 'The avatar could not be saved. Please try again.'
+      );
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!isOwner || !onUpdateWorkspaceLogo) return;
+    setAvatarError(null);
+    setSavingAvatar(true);
+    try {
+      await onUpdateWorkspaceLogo(null);
+    } catch {
+      setAvatarError('The avatar could not be removed. Please try again.');
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
   const [contactEmail, setContactEmail] = useState(workspace.contactEmail);
   const [contactPhone, setContactPhone] = useState(workspace.contactPhone);
   const [billingAddress, setBillingAddress] = useState(workspace.billingAddress);
@@ -3065,6 +3109,60 @@ export function SettingsView({
                     <span>Owner role required to edit</span>
                   </span>
                 )}
+              </div>
+
+              <div className="flex items-center gap-4 mb-5">
+                <WorkspaceAvatar
+                  logoImage={workspace.logoImage}
+                  logoText={logoText || workspace.logoText}
+                  name={workspace.name}
+                  className="w-16 h-16 rounded-2xl text-lg"
+                />
+                <div className="min-w-0 space-y-1.5">
+                  <div className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Workspace avatar</div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    PNG, JPEG or WebP. Cropped to a square. Without an image, the monogram is shown.
+                  </p>
+                  {isOwner && onUpdateWorkspaceLogo && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept={WORKSPACE_AVATAR_ACCEPT}
+                        className="hidden"
+                        onChange={handleAvatarFile}
+                        aria-label="Upload workspace avatar"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg yille-btn-secondary whitespace-nowrap"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          {savingAvatar ? 'Saving…' : workspace.logoImage ? 'Change image' : 'Upload image'}
+                        </span>
+                      </button>
+                      {workspace.logoImage && (
+                        <button
+                          type="button"
+                          disabled={savingAvatar}
+                          onClick={handleRemoveAvatar}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg yille-btn-secondary whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {avatarError && (
+                    <p role="alert" className="text-[11px] text-[var(--semantic-danger-text)]">
+                      {avatarError}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <form onSubmit={handleSaveSettings} className="space-y-4">

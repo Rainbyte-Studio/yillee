@@ -21,6 +21,8 @@ export interface Workspace {
   name: string;
   slug: string;
   logoText: string;
+  /** Optional square avatar image (PNG/JPEG/WebP data URL, see src/lib/workspaceAvatar.ts). */
+  logoImage?: string;
   contactEmail: string;
   contactPhone: string;
   billingAddress: string;

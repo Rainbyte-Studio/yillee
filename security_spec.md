@@ -8,6 +8,7 @@ Last reconciled with `firestore.rules` and server code: 2026-12-03. The rules fi
 2. **User profiles (`/users/{userId}`)**: only the signed-in owner (`request.auth.uid == userId`) can get, create or update their profile, with a strict field allowlist; list and delete are denied. Email verification is **not** required for the own profile (so an unverified user can complete verification and onboarding); it **is** required for every workspace operation.
 3. **Workspace membership gate**: workspace data requires an active member document `/workspaces/{ws}/members/{uid}` and a verified email. Roles: `owner`, `member`.
    - Only `owner` can change workspace settings, manage members and delete demo records.
+   - The optional workspace avatar `logoImage` is owner-only and must be a PNG/JPEG/WebP base64 data URL of at most 60,000 characters (no SVG, no remote URLs).
    - `member` has operational access to clients, projects, assets, services, renewals, charges, payments and tasks, but cannot change ownership, roles or configuration.
    - Owner-only reads: `member_cost_rates`, `time_entry_costs`.
    - `active_timers`: a member can get and list only their own timer; the owner can list all.
@@ -48,5 +49,6 @@ Last reconciled with `firestore.rules` and server code: 2026-12-03. The rules fi
 16. **Member listing other members' active timers**. → `PERMISSION_DENIED`
 17. **Client SDK access to `platform_settings` / `studio_waitlist`**. → `PERMISSION_DENIED`
 18. **Invitation token guessing / waitlist spam**. → `429 RATE_LIMITED`
+19. **Workspace avatar abuse**: a non-owner setting `logoImage`, or an owner setting an SVG, remote URL or oversized image. → `PERMISSION_DENIED`
 
 Cases 1–17 are covered by `src/__tests__/emulator.authorization.test.ts` and `src/__tests__/firestore.rules.test.ts`; case 18 by `src/__tests__/serverHardening.test.ts`.
